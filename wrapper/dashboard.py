@@ -512,6 +512,14 @@ def guide_page() -> HTMLResponse:
   <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/logs'>Activity Logs</a></p>
 
   <div class='card'>
+    <strong>What This App Does</strong>
+    <p><strong>Automated Opt-Outs:</strong> Runs <a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a> (962 data brokers) daily on your Proxmox server to send legal deletion requests, track 30/45-day deadlines, and follow up automatically.</p>
+    <p><strong>Data Minimization:</strong> Only shares your name, email, city, and state—never your street address, phone number, DOB, SSN, or photo ID.</p>
+    <p><strong>Gemini AI Triage:</strong> Checks your Gmail for broker replies and uses Gemini (with your personal details redacted locally first) to summarize unclear replies, surface verification links, and draft legal pushbacks.</p>
+    <p><strong>Web Dashboard &amp; Alerts:</strong> Emails you when human action is needed so you can work web-only forms, copy your minimal details (<a href='/details'>My Details</a>), and review activity (<a href='/logs'>Activity Logs</a>).</p>
+  </div>
+
+  <div class='card'>
     <strong>1. Why only ~20 letters &amp; ~20 forms at a time (out of 962 brokers)</strong>
     <p>The daily runner limits each run to <strong>20 new email requests</strong> and <strong>20 new web forms</strong> so Gmail isn't flagged for bulk sending and your Manual Web Queue stays manageable. Brokers come from state registries without searching for you first—if a form is for another state's residents (e.g. Colorado) or has no record on you, click <strong>Mark Form Sent</strong> to clear it.</p>
   </div>

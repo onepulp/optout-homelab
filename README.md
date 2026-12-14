@@ -1,17 +1,20 @@
 # optout-homelab
 
-A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed email/webhook notifier**, and **PII-redacting Gemini AI triage** companion for [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers).
+A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed notifier**, and **PII-safe Bring-Your-Own-AI triage** companion for [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers).
 
-## What It Does
-- **Proactive Opt-Outs (No Web Scraping):** Uses `gary23w/f-ck_data_brokers` (~960+ registered brokers) to send legal deletion requests daily (20 emails + 20 web forms/day by default), track 30/45-day deadlines, and follow up automatically.
-- **Web Dashboard (FastAPI):**
-  - `/` — Overview stats, Gemini-triaged replies, Manual Web Queue, and Breakdown by Status.
+[`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) is an open-source, zero-dependency Python tool that helps take your personal information off data broker lists. Rather than scraping the web first, it **proactively sends legal deletion and opt-out requests** across ~960+ registered data brokers (covering both public people-search sites and behind-the-scenes data brokers) while sharing only minimal identifiers.
+
+**`optout-homelab`** wraps that engine for Proxmox LXC and Docker so you can run it hands-off in your homelab.
+
+## What `optout-homelab` Adds
+- **Web Dashboard (FastAPI, Dark & Light Mode):**
+  - `/` — Overview stats, AI-triaged replies, Manual Web Queue (`Mark Form Sent`, `Not Relevant`, `Requests Sensitive Info`), and Breakdown by Status.
   - `/setup` — Browser-based profile onboarding (no SSH required).
-  - `/details` — One-click copy/paste buttons for your minimal opt-out details.
-  - `/logs` — Action tally cards, daily runner history, and recent broker events.
+  - `/details` — One-click copy/paste buttons (plus **Copy All**) for your minimal opt-out details.
+  - `/logs` — Action tally cards, daily runner history, restorable Not Relevant items, and recent broker events.
   - `/guide` — Built-in field guide for handling broker edge cases.
-- **PII-Safe Gemini AI Triage:** When the built-in deterministic classifier marks a reply as `unclear`, `wrapper/pii.py` strips your name, email, and location into placeholders (`[USER_NAME]`, etc.) before calling the Gemini API to classify the reply, extract verification links, and draft legal pushbacks.
-- **Action-Needed Alerts:** Emails you (or posts to ntfy/Discord) with a link to your dashboard only when human action is needed.
+- **PII-Safe Bring-Your-Own-AI Triage:** When the built-in deterministic classifier marks a reply as `unclear`, `wrapper/pii.py` strips your name, email, and location into placeholders (`[USER_NAME]`, etc.) before calling your chosen model (**Google Gemini**, **Ollama**, **OpenAI**, **OpenRouter**, or any OpenAI-compatible endpoint) to classify the reply, extract verification links, and draft legal pushbacks.
+- **Unattended Daily Runs & Alerts:** Runs daily via `systemd` (Proxmox LXC) or Docker Compose, polling your mailbox (Gmail, Outlook, Yahoo, iCloud, or custom IMAP) and emailing or notifying you (ntfy/Discord) with a link to your dashboard only when human action is needed.
 
 ---
 
@@ -32,7 +35,7 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed em
    cp .env.example .env
    nano .env
    ```
-   Set `FDB_SMTP_PASS` (your email App Password), `GEMINI_API_KEY`, `ALERT_EMAIL_TO`, and `DASHBOARD_PASS`.
+   Set `FDB_SMTP_PASS` (your email App Password), `AI_PROVIDER` (`gemini`, `ollama`, or `openai`), your API key/model, `ALERT_EMAIL_TO`, and `DASHBOARD_PASS`.
 3. Start the stack:
    ```bash
    docker compose up -d --build

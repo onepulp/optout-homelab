@@ -228,6 +228,35 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
     if not forms_html:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
+    copy_fields = [
+        ("Name", profile.get("name", "")),
+        ("Email", ", ".join(person.lookup_emails(profile)) if profile else ""),
+        ("City", profile.get("city", "")),
+        ("State / Region", profile.get("region", "")),
+        ("Country", profile.get("country", "")),
+        (
+            "Request Text",
+            f"Please delete all personal information you hold about {profile.get('name', '')} "
+            f"({profile.get('email', '')}, {profile.get('city', '')}, {profile.get('region', '')}) "
+            f"and opt me out of any sale or sharing of my data.",
+        ),
+    ]
+    quick_copy_rows = "".join(
+        f"<div style='display:flex; gap:8px; align-items:center; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;'>"
+        f"<span><strong style='color:#94a3b8'>{_esc(lbl)}:</strong> <span id='qc-{idx}'>{_esc(val)}</span></span>"
+        f"<button type='button' class='btn-secondary' onclick=\"copyText('qc-{idx}')\">Copy</button>"
+        f"</div>"
+        for idx, (lbl, val) in enumerate(copy_fields)
+        if val
+    )
+    quick_copy_html = (
+        f"<div class='card' style='margin-bottom:14px;'>"
+        f"<div style='font-weight:600; margin-bottom:6px;'>Quick Copy (Minimal Details)</div>"
+        f"{quick_copy_rows}</div>"
+        if quick_copy_rows
+        else ""
+    )
+
     upd = check_upstream_update()
     repo_link = "<a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a>"
     if upd.get("update_available"):
@@ -302,6 +331,7 @@ function copyText(id) {{
   {triage_history_html}
   <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
   <p class='muted'>Tip: Temporarily pause <a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a> / Pi-hole (or enable Secure DNS in your browser) while working these forms—ad blockers often block data-broker domains.</p>
+  {quick_copy_html}
   {forms_html}
   <h2>Breakdown by State</h2>
   <table>{state_rows or '<tr><td class="muted">No requests yet.</td></tr>'}</table>

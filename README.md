@@ -69,6 +69,18 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 
 ---
 
+## Optional: Keep Your Inbox Clean (Email Filter Setup)
+If you use your main email instead of a burner address, broker replies can fill your inbox quickly. Set up a mail filter before your first run:
+1. Create a folder/label named **`DataBroker`**.
+2. Create a filter matching **Has the words**:
+   ```text
+   "req-" OR "optout@" OR "privacy@" OR "datasubject.com" OR "Data Rights Request"
+   ```
+   Set it to **Skip the Inbox (Archive)** and apply **`DataBroker`**.
+3. Set `FDB_IMAP_FOLDERS=INBOX,DataBroker` in `.env` so the runner still reads all replies from that folder while keeping your main inbox clean.
+
+---
+
 ## Credits & License
 - Core opt-out engine & broker registry: [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) (MIT License).
 - Wrapper, dashboard, and deployment scripts: MIT License (see [LICENSE](LICENSE)).

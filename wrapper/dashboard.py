@@ -1,0 +1,171 @@
+"""Lightweight FastAPI web dashboard for reviewing Gemini triage and web forms."""
+
+import html
+import sys
+from pathlib import Path
+
+from fastapi import FastAPI, Form
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
+if str(UPSTREAM_SRC) not in sys.path:
+    sys.path.insert(0, str(UPSTREAM_SRC))
+
+from fuck_data_brokers import formcheck, person, records, storage, tracker  # noqa: E402
+
+app = FastAPI(title="f-ck_data_brokers Dashboard")
+
+
+def _esc(val: object) -> str:
+    return html.escape(str(val or ""), quote=True)
+
+
+def _render_dashboard(state: dict) -> str:
+    summary = tracker.status(state)
+    profile = state.get("profile") or {}
+    triage_items = [
+        (key, item)
+        for key, item in (state.get("_gemini_triage_cache") or {}).items()
+        if isinstance(item, dict) and not item.get("dismissed") and item.get("ref")
+    ]
+    form_reqs = [r for r in (state.get("requests") or {}).values() if records.form_waiting(r)]
+
+    stat_cards = "".join(
+        f"<div class='card'><div class='num'>{_esc(v)}</div><div class='lbl'>{_esc(k)}</div></div>"
+        for k, v in [
+            ("Brokers Known", summary.get("brokers_known", 0)),
+            ("Total Requests", summary.get("requests", 0)),
+            ("Overdue", summary.get("overdue", 0)),
+            ("Forms Waiting", len(form_reqs)),
+            ("AI Triaged", len(triage_items)),
+        ]
+    )
+
+    state_rows = "".join(
+        f"<tr><td>{_esc(k)}</td><td><strong>{_esc(v)}</strong></td></tr>"
+        for k, v in (summary.get("by_state") or {}).items()
+    )
+
+    triage_html = ""
+    for key, item in triage_items:
+        url_html = (
+            f"<p><strong>Verification Link:</strong> <a href='{_esc(item['verification_url'])}' target='_blank' rel='noopener'>{_esc(item['verification_url'])}</a></p>"
+            if item.get("verification_url")
+            else ""
+        )
+        draft_html = ""
+        if item.get("draft_escalation"):
+            draft_html = (
+                f"<details><summary>Gemini Draft Escalation</summary>"
+                f"<pre id='draft-{_esc(item['ref'])}'>{_esc(item['draft_escalation'])}</pre>"
+                f"<button type='button' onclick=\"copyText('draft-{_esc(item['ref'])}')\">Copy Draft</button>"
+                f"</details>"
+            )
+        triage_html += f"""
+        <div class='item'>
+          <div class='item-head'>
+            <strong>{_esc(item.get('broker'))}</strong> <code>{_esc(item.get('ref'))}</code>
+            <span class='badge'>{_esc(item.get('meaning'))} ({int(float(item.get('confidence', 0)) * 100)}%)</span>
+          </div>
+          <p>{_esc(item.get('summary'))}</p>
+          {url_html}
+          {draft_html}
+          <form method='post' action='/dismiss-triage' style='margin-top:8px'>
+            <input type='hidden' name='cache_key' value='{_esc(key)}'>
+            <button type='submit' class='btn-secondary'>Mark Reviewed</button>
+          </form>
+        </div>"""
+    if not triage_html:
+        triage_html = "<p class='muted'>No pending Gemini-triaged replies.</p>"
+
+    forms_html = ""
+    for r in form_reqs[:50]:
+        broker_name = (state.get("brokers") or {}).get(r["broker"], {}).get("name", r["broker"])
+        form_url = formcheck.request_form(state, r)
+        emails = ", ".join(person.lookup_emails(profile)) if profile else ""
+        forms_html += f"""
+        <div class='item'>
+          <div class='item-head'>
+            <strong>{_esc(broker_name)}</strong> <code>{_esc(r['ref'])}</code>
+          </div>
+          <p>Form: <a href='{_esc(form_url)}' target='_blank' rel='noopener'>{_esc(form_url)}</a></p>
+          <p class='muted'>Use: {_esc(profile.get('name', ''))} | {_esc(emails)} | {_esc(profile.get('city', ''))} {_esc(profile.get('region', ''))}</p>
+          <form method='post' action='/mark-sent'>
+            <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+            <button type='submit'>Mark Form Sent</button>
+          </form>
+        </div>"""
+    if not forms_html:
+        forms_html = "<p class='muted'>No web forms waiting right now.</p>"
+
+    return f"""<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>f-ck_data_brokers Dashboard</title>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; max-width:960px; margin:24px auto; padding:0 16px; }}
+  h1,h2 {{ color:#f8fafc; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:16px 0 24px; }}
+  .card, .item {{ background:#1e293b; border:1px solid #334155; border-radius:8px; padding:14px; }}
+  .item {{ margin-bottom:12px; }}
+  .num {{ font-size:1.8rem; font-weight:700; color:#38bdf8; }}
+  .lbl {{ font-size:0.85rem; color:#94a3b8; }}
+  .item-head {{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+  .badge {{ background:#0369a1; color:#e0f2fe; padding:2px 8px; border-radius:999px; font-size:0.8rem; }}
+  .muted {{ color:#94a3b8; font-size:0.9rem; }}
+  a {{ color:#38bdf8; }}
+  pre {{ background:#0f172a; padding:10px; border-radius:6px; overflow-x:auto; white-space:pre-wrap; }}
+  button {{ background:#0284c7; color:white; border:none; padding:7px 12px; border-radius:6px; cursor:pointer; }}
+  button.btn-secondary {{ background:#475569; }}
+  table {{ width:100%; border-collapse:collapse; background:#1e293b; border-radius:8px; overflow:hidden; }}
+  td {{ padding:8px 12px; border-bottom:1px solid #334155; }}
+</style>
+<script>
+function copyText(id) {{
+  const el = document.getElementById(id);
+  if (el) navigator.clipboard.writeText(el.innerText);
+}}
+</script>
+</head>
+<body>
+  <h1>f-ck_data_brokers Dashboard</h1>
+  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')}</p>
+  <div class='grid'>{stat_cards}</div>
+  <h2>Gemini Triaged Replies (Action Needed)</h2>
+  {triage_html}
+  <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
+  {forms_html}
+  <h2>Breakdown by State</h2>
+  <table>{state_rows or '<tr><td class="muted">No requests yet.</td></tr>'}</table>
+</body>
+</html>"""
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> HTMLResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+    return HTMLResponse(_render_dashboard(state))
+
+
+@app.post("/mark-sent")
+def mark_sent(ref: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        tracker.record_sent(state, [ref.strip()])
+        storage.save(state)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/dismiss-triage")
+def dismiss_triage(cache_key: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        item = (state.get("_gemini_triage_cache") or {}).get(cache_key)
+        if isinstance(item, dict):
+            item["dismissed"] = True
+            storage.save(state)
+    return RedirectResponse("/", status_code=303)

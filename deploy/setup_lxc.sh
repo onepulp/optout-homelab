@@ -25,8 +25,10 @@ fi
 
 cp "$APP_DIR/deploy/fdb-runner.service" /etc/systemd/system/fdb-runner.service
 cp "$APP_DIR/deploy/fdb-runner.timer" /etc/systemd/system/fdb-runner.timer
+cp "$APP_DIR/deploy/fdb-dashboard.service" /etc/systemd/system/fdb-dashboard.service
 systemctl daemon-reload
 systemctl enable --now fdb-runner.timer
+systemctl enable --now fdb-dashboard.service
 
 echo "Setup complete. Next:"
 echo "  1. Edit $APP_DIR/.env"

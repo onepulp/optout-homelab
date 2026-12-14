@@ -1,0 +1,15 @@
+[Unit]
+Description=f-ck_data_brokers FastAPI Web Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/fuck-db
+EnvironmentFile=/opt/fuck-db/.env
+ExecStart=/opt/fuck-db/.venv/bin/uvicorn wrapper.dashboard:app --host 0.0.0.0 --port 8080
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

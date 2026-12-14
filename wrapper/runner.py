@@ -65,9 +65,16 @@ def triage_unclear_replies(
             ),
         }
         ai_cache[cache_key] = {
+            "ref": ref,
+            "broker": broker_name,
             "meaning": entry["meaning"],
             "confidence": entry["confidence"],
             "summary": entry["summary"],
+            "needs_human_action": entry["needs_human_action"],
+            "verification_url": entry["verification_url"],
+            "suggested_teach_phrase": entry["suggested_teach_phrase"],
+            "draft_escalation": entry["draft_escalation"],
+            "dismissed": False,
         }
         results.append(entry)
 
@@ -104,11 +111,12 @@ def main(argv=None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="Do not send mail or save state.")
     args = parser.parse_args(argv)
 
-    from fuck_data_brokers import storage, tracker  # noqa: E402
+    from fuck_data_brokers import outbound, storage, tracker  # noqa: E402
 
     send_mail = False if args.dry_run else _env_bool("FDB_AUTO_SEND", True)
     read_inbox = _env_bool("FDB_AUTO_INBOX", True)
 
+    email_cfg = None
     with storage.one_at_a_time():
         state = storage.load()
         done = tracker.routine(state, limit=args.limit, send=send_mail, read=read_inbox)
@@ -116,15 +124,26 @@ def main(argv=None) -> int:
         triaged = []
         if os.environ.get("GEMINI_API_KEY"):
             triaged = triage_unclear_replies(state, ai_cache)
+        profile = state.get("profile") or {}
+        if profile.get("email") and os.environ.get("FDB_SMTP_PASS"):
+            email_cfg = {
+                "sender_email": os.environ.get("FDB_SMTP_USER") or profile["email"],
+                "smtp_host": outbound.smtp_host(profile),
+                "smtp_port": os.environ.get("FDB_SMTP_PORT") or "587",
+                "smtp_pass": os.environ.get("FDB_SMTP_PASS"),
+            }
         if not args.dry_run:
             storage.save(state)
 
     digest = format_digest(done, triaged)
     print(digest)
-    if not args.dry_run and (
-        done.get("sent") or done.get("forms_waiting") or triaged or done.get("complaints_ready")
-    ):
-        notify.send_notification("f-ck_data_brokers Daily Run", digest)
+    needs_action = bool(done.get("forms_waiting") or triaged or done.get("complaints_ready"))
+    if not args.dry_run and needs_action:
+        notify.send_notification(
+            "f-ck_data_brokers: Action Needed",
+            digest,
+            email_cfg=email_cfg,
+        )
     return 0
 
 

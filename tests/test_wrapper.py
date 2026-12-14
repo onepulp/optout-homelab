@@ -109,5 +109,54 @@ class RunnerTriageTests(unittest.TestCase):
         self.assertIn("PeopleFindersCo (req-111): wants_id (95%) [ACTION NEEDED]", digest)
 
 
+class NotifyEmailTests(unittest.TestCase):
+    def test_send_notification_sends_email_with_dashboard_url(self):
+        from wrapper import notify
+
+        sent_messages = []
+
+        class FakeSMTP:
+            def __init__(self, host, port, timeout=20):
+                self.host = host
+                self.port = port
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def starttls(self):
+                pass
+
+            def login(self, user, pwd):
+                pass
+
+            def send_message(self, msg):
+                sent_messages.append(msg)
+
+        with patch.dict(
+            "os.environ",
+            {"ALERT_EMAIL_TO": "owner@example.com", "DASHBOARD_URL": "https://fdb.onepulp.org"},
+            clear=False,
+        ), patch("smtplib.SMTP", FakeSMTP):
+            notify.send_notification(
+                "Action Needed",
+                "2 forms waiting",
+                ntfy_url="",
+                discord_url="",
+                email_cfg={
+                    "sender_email": "burner@example.com",
+                    "smtp_host": "smtp.example.com",
+                    "smtp_port": 587,
+                    "smtp_pass": "secret",
+                },
+            )
+
+        self.assertEqual(len(sent_messages), 1)
+        self.assertEqual(sent_messages[0]["To"], "owner@example.com")
+        self.assertIn("https://fdb.onepulp.org", sent_messages[0].get_content())
+
+
 if __name__ == "__main__":
     unittest.main()

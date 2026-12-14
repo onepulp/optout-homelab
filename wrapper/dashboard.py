@@ -516,8 +516,9 @@ def guide_page() -> HTMLResponse:
   </div>
 
   <div class='card'>
-    <strong>1. Why only ~20 letters &amp; ~20 forms at a time (out of 962 brokers)</strong>
-    <p>The daily runner limits each run to <strong>20 new email requests</strong> and <strong>20 new web forms</strong> so Gmail isn't flagged for bulk sending and your Manual Web Queue stays manageable. Brokers come from state registries without searching for you first—if a form is for another state's residents (e.g. Colorado) or has no record on you, click <strong>Mark Form Sent</strong> to clear it.</p>
+    <strong>1. Most Brokers Are Automated (~91%) — Why ~20 at a Time</strong>
+    <p>Out of the ~830 US-applicable brokers in the registry, <strong>~753 are handled automatically by email</strong> (at 20/day) and only <strong>~77 are form-only</strong> upfront (plus any email brokers that reply asking you to use their web form). That's why your <strong>Total Requests</strong> count includes both the emails sent automatically and the forms waiting in your <strong>Manual Web Queue</strong>.</p>
+    <p>The daily runner limits each run to <strong>20 new email requests</strong> and <strong>20 new web forms</strong> so Gmail isn't flagged for bulk sending and your queue stays manageable. Brokers come from state registries without searching for you first—if a form is for another state's residents (e.g. Colorado) or has no record on you, click <strong>Mark Form Sent</strong> to clear it.</p>
   </div>
 
   <div class='card'>

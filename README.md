@@ -10,11 +10,11 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 
 ## What `optout-homelab` Adds
 - **Web Dashboard:**
-  - **Overview (`/`):** Stats, AI-triaged replies, Manual Web Queue (`Mark Form Sent`, `Not Relevant`, `Requests Sensitive Info`), and Breakdown by Status.
-  - **Setup (`/setup`):** Browser-based profile onboarding, email password, and AI model settings (no SSH required).
-  - **My Details (`/details`):** One-click copy/paste buttons (plus **Copy All**) for your minimal opt-out details.
-  - **Activity Logs (`/logs`):** Action tally cards, daily runner history, restorable Not Relevant items, and recent broker events.
-  - **Guide (`/guide`):** Built-in field guide for handling broker edge cases.
+  - **Overview:** Stats, AI-triaged replies, Manual Web Queue (`Mark Form Sent`, `Not Relevant`, `Requests Sensitive Info`), and Breakdown by Status.
+  - **Setup:** Browser-based profile onboarding, email password, and AI model settings (no SSH required).
+  - **My Details:** One-click copy/paste buttons (plus **Copy All**) for your minimal opt-out details.
+  - **Activity Logs:** Action tally cards, daily runner history, restorable Not Relevant items, and recent broker events.
+  - **Guide:** Built-in field guide for handling broker edge cases.
 - **PII-Safe Bring-Your-Own-AI Triage:** When the built-in deterministic classifier marks a reply as `unclear`, `wrapper/pii.py` strips your name, email, and location into placeholders (`[USER_NAME]`, etc.) before calling your chosen model (**Google Gemini**, **Ollama**, **OpenAI**, **OpenRouter**, or any OpenAI-compatible endpoint) to classify the reply, extract verification links, and draft legal pushbacks.
 - **Unattended Daily Runs & Alerts:** Runs daily via `systemd` (Proxmox LXC) or Docker Compose, polling your mailbox (Gmail, Outlook, Yahoo, iCloud, or custom IMAP) and emailing or notifying you (ntfy/Discord) with a link to your dashboard only when human action is needed.
 

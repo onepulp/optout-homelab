@@ -301,7 +301,7 @@ function copyText(id) {{
   {triage_html}
   {triage_history_html}
   <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
-  <p class='muted'>Tip: Temporarily pause <a href='http://10.0.0.36' target='_blank' rel='noopener'>AdGuard Home (10.0.0.36)</a> / Pi-hole (or enable Secure DNS in your browser) while working these forms—ad blockers often block data-broker domains.</p>
+  <p class='muted'>Tip: Temporarily pause <a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a> / Pi-hole (or enable Secure DNS in your browser) while working these forms—ad blockers often block data-broker domains.</p>
   {forms_html}
   <h2>Breakdown by State</h2>
   <table>{state_rows or '<tr><td class="muted">No requests yet.</td></tr>'}</table>

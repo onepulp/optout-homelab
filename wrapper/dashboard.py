@@ -324,7 +324,11 @@ function copyText(id) {{
 </head>
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
-  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot; Last daily run: {_esc(last_run_str)} &middot; {upd_html}</p>
+  <p class='muted'>
+    <a href='/'>Overview</a> &middot; <a href='/logs'>Activity Logs</a> &middot;
+    Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot;
+    Last daily run: {_esc(last_run_str)} &middot; {upd_html}
+  </p>
   {msg_html}
   <div class='toolbar'>
     <form method='get' action='/' style='display:flex; gap:8px;'>
@@ -354,6 +358,80 @@ def index(q: str = Query(default=""), msg: str = Query(default="")) -> HTMLRespo
     with storage.one_at_a_time():
         state = storage.load()
     return HTMLResponse(_render_dashboard(state, q=q, msg=msg))
+
+
+def _render_logs(state: dict) -> str:
+    run_history = list(reversed(state.get("_run_history") or []))
+    run_rows = ""
+    for run in run_history[:50]:
+        ts = datetime.fromtimestamp(float(run.get("ts", 0)), tz=timezone.utc).strftime(
+            "%Y-%m-%d %H:%M UTC"
+        )
+        notes = "; ".join(run.get("notes") or [])
+        run_rows += (
+            f"<tr><td>{_esc(ts)}</td><td>{_esc(run.get('letters_written', 0))}</td>"
+            f"<td>{_esc(run.get('sent', 0))}</td><td>{_esc(run.get('reminders_written', 0))}</td>"
+            f"<td>{_esc(run.get('forms_waiting', 0))}</td><td>{_esc(run.get('triaged', 0))}</td>"
+            f"<td class='muted'>{_esc(notes)}</td></tr>"
+        )
+
+    events = []
+    brokers = state.get("brokers") or {}
+    for ref, req in (state.get("requests") or {}).items():
+        b_name = (brokers.get(req.get("broker", "")) or {}).get("name", req.get("broker", ""))
+        for entry in req.get("log") or []:
+            if isinstance(entry, dict):
+                events.append((float(entry.get("at") or 0), b_name, ref, str(entry.get("what") or "")))
+            elif isinstance(entry, str):
+                events.append((float(req.get("sent_at") or 0), b_name, ref, entry))
+    events.sort(key=lambda e: e[0], reverse=True)
+
+    event_rows = ""
+    for at, b_name, ref, what in events[:100]:
+        ts = datetime.fromtimestamp(at, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC") if at else "-"
+        event_rows += (
+            f"<tr><td>{_esc(ts)}</td><td><strong>{_esc(b_name)}</strong> <code>{_esc(ref)}</code></td>"
+            f"<td>{_esc(what)}</td></tr>"
+        )
+
+    return f"""<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Activity Logs — f-ck_data_brokers</title>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; max-width:960px; margin:24px auto; padding:0 16px; }}
+  h1,h2 {{ color:#f8fafc; }}
+  .muted {{ color:#94a3b8; font-size:0.9rem; }}
+  a {{ color:#38bdf8; }}
+  table {{ width:100%; border-collapse:collapse; background:#1e293b; border-radius:8px; overflow:hidden; margin-bottom:24px; }}
+  th, td {{ padding:8px 12px; border-bottom:1px solid #334155; text-align:left; font-size:0.9rem; }}
+  th {{ background:#0f172a; color:#94a3b8; }}
+</style>
+</head>
+<body>
+  <h1>Activity Logs</h1>
+  <p class='muted'><a href='/'>&larr; Back to Overview</a> &middot; <a href='/logs'>Refresh Logs</a></p>
+  <h2>Daily Runner History</h2>
+  <table>
+    <tr><th>Time</th><th>Written</th><th>Sent</th><th>Reminders</th><th>Forms</th><th>Gemini</th><th>Notes</th></tr>
+    {run_rows or '<tr><td colspan="7" class="muted">No scheduled runs recorded yet (future runs will appear here).</td></tr>'}
+  </table>
+  <h2>Recent Broker Activity (Latest 100 Events)</h2>
+  <table>
+    <tr><th>Time</th><th>Broker</th><th>Event</th></tr>
+    {event_rows or '<tr><td colspan="3" class="muted">No broker events recorded yet.</td></tr>'}
+  </table>
+</body>
+</html>"""
+
+
+@app.get("/logs", response_class=HTMLResponse)
+def logs_page() -> HTMLResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+    return HTMLResponse(_render_logs(state))
 
 
 @app.post("/mark-sent")

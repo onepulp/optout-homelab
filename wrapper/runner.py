@@ -134,7 +134,21 @@ def main(argv=None) -> int:
                 "smtp_pass": os.environ.get("FDB_SMTP_PASS"),
             }
         if not args.dry_run:
-            state["_last_run_at"] = time.time()
+            now_ts = time.time()
+            state["_last_run_at"] = now_ts
+            history = state.setdefault("_run_history", [])
+            history.append({
+                "ts": now_ts,
+                "new_brokers": done.get("new_brokers", 0),
+                "letters_written": done.get("letters_written", 0),
+                "sent": len(done.get("sent", [])),
+                "reminders_written": done.get("reminders_written", 0),
+                "forms_waiting": done.get("forms_waiting", 0),
+                "triaged": len(triaged),
+                "notes": done.get("notes", []),
+            })
+            if len(history) > 100:
+                del history[:-100]
             storage.save(state)
 
     digest = format_digest(done, triaged)

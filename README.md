@@ -6,8 +6,10 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 
 **`optout-homelab`** wraps that engine for **homelabs, Docker, Linux, and Proxmox** so you can run it hands-off 24/7.
 
+![optout-homelab Dashboard](docs/screenshot.png)
+
 ## What `optout-homelab` Adds
-- **Web Dashboard (FastAPI, Dark & Light Mode):**
+- **Web Dashboard:**
   - `/` — Overview stats, AI-triaged replies, Manual Web Queue (`Mark Form Sent`, `Not Relevant`, `Requests Sensitive Info`), and Breakdown by Status.
   - `/setup` — Browser-based profile onboarding (no SSH required).
   - `/details` — One-click copy/paste buttons (plus **Copy All**) for your minimal opt-out details.

@@ -67,6 +67,18 @@ def send_notification(
         if discord_url is not None
         else os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
     )
+    target_ha = os.environ.get("HA_WEBHOOK_URL", "").strip()
+
+    if target_ha:
+        ha_payload = json.dumps({"title": title, "message": full_body}).encode("utf-8")
+        req = urllib.request.Request(
+            target_ha,
+            data=ha_payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15):
+            pass
 
     if target_ntfy:
         req = urllib.request.Request(

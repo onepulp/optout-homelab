@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
@@ -384,6 +384,25 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
 
 def _redirect_msg(msg: str) -> RedirectResponse:
     return RedirectResponse("/?msg=" + urllib.parse.quote(msg), status_code=303)
+
+
+@app.get("/api/status", response_class=JSONResponse)
+def api_status() -> JSONResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+    summary = tracker.status(state)
+    reqs = list((state.get("requests") or {}).values())
+    return JSONResponse({
+        "brokers_known": summary.get("brokers_known", 0),
+        "requests": summary.get("requests", 0),
+        "overdue": summary.get("overdue", 0),
+        "forms_waiting": sum(1 for r in reqs if records.form_waiting(r)),
+        "deleted_or_no_record": sum(1 for r in reqs if r.get("state") in ("done", "no_record")),
+        "sent_waiting": sum(1 for r in reqs if r.get("state") in ("sent", "acknowledged", "answered")),
+        "not_relevant": sum(1 for r in reqs if r.get("_not_relevant")),
+        "ai_triaged": len([v for v in (state.get("_gemini_triage_cache") or {}).values() if isinstance(v, dict) and v.get("ref") and not v.get("dismissed")]),
+        "last_run_at": state.get("_last_run_at"),
+    })
 
 
 @app.get("/", response_class=HTMLResponse)

@@ -81,6 +81,23 @@ If you use your main email instead of a burner address, broker replies can fill 
 
 ---
 
+## Home Assistant Integration
+- **Dashboard Embed:** Add `http://<host-ip>:8080` as a Home Assistant **Webpage Card** or **Sidebar Panel**.
+- **Sensors (`/api/status`):** Add a REST sensor to `configuration.yaml` to track `forms_waiting`, `requests`, `deleted_or_no_record`, and `ai_triaged`:
+  ```yaml
+  rest:
+    - resource: http://<host-ip>:8080/api/status
+      scan_interval: 300
+      sensor:
+        - name: "OptOut Forms Waiting"
+          value_template: "{{ value_json.forms_waiting }}"
+        - name: "OptOut Deleted"
+          value_template: "{{ value_json.deleted_or_no_record }}"
+  ```
+- **Push Alerts:** Create a Webhook-triggered automation in Home Assistant and set `HA_WEBHOOK_URL` in `.env` to receive mobile push notifications when action is needed.
+
+---
+
 ## Credits & License
 - Core opt-out engine & broker registry: [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) (MIT License).
 - Wrapper, dashboard, and deployment scripts: MIT License (see [LICENSE](LICENSE)).

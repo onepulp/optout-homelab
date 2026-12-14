@@ -1,0 +1,10 @@
+[Unit]
+Description=Run f-ck_data_brokers + Gemini AI triage daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

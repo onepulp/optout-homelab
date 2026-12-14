@@ -1,0 +1,13 @@
+[Unit]
+Description=f-ck_data_brokers + Gemini AI Daily Runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fuck-db
+EnvironmentFile=/opt/fuck-db/.env
+ExecStart=/opt/fuck-db/.venv/bin/python -m wrapper.runner
+
+[Install]
+WantedBy=multi-user.target

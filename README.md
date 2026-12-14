@@ -2,7 +2,7 @@
 
 A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed notifier**, and **PII-safe Bring-Your-Own-AI triage** companion for [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers).
 
-[`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) is an open-source, zero-dependency Python tool that helps take your personal information off data broker lists. Rather than scraping the web first, it **proactively sends legal deletion and opt-out requests** across ~960+ registered data brokers (covering both public people-search sites and behind-the-scenes data brokers) while sharing only minimal identifiers.
+[`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) is an open-source, zero-dependency Python tool that helps take your personal information off data broker lists. Rather than scraping the web first, it **proactively sends automated legal deletion and opt-out emails** across ~960+ registered data brokers (handling ~91% automatically by email at 20/day, queuing only form-only brokers for manual submission, and sending automatic follow-ups) while sharing only minimal identifiers.
 
 **`optout-homelab`** wraps that engine for **homelabs, Docker, Linux, and Proxmox** so you can run it hands-off 24/7.
 

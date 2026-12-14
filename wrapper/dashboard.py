@@ -1,14 +1,15 @@
-"""Lightweight FastAPI web dashboard for reviewing Gemini triage and web forms."""
+"""Lightweight FastAPI web dashboard for reviewing Gemini triage, forms, and broker actions."""
 
 import html
 import json
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from fastapi import FastAPI, Form
+from fastapi import FastAPI, Form, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -16,7 +17,17 @@ UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
 if str(UPSTREAM_SRC) not in sys.path:
     sys.path.insert(0, str(UPSTREAM_SRC))
 
-from fuck_data_brokers import VERSION, commands, formcheck, person, records, storage, tracker  # noqa: E402
+from fuck_data_brokers import (  # noqa: E402
+    VERSION,
+    commands,
+    formcheck,
+    person,
+    records,
+    replies,
+    roster,
+    storage,
+    tracker,
+)
 
 app = FastAPI(title="f-ck_data_brokers Dashboard")
 
@@ -25,6 +36,10 @@ _UPDATE_TTL_SECONDS = 6 * 3600
 _COMMIT_FILE = ROOT_DIR / ".upstream_commit"
 _RAW_INIT_URL = "https://raw.githubusercontent.com/gary23w/f-ck_data_brokers/main/src/fuck_data_brokers/__init__.py"
 _COMPARE_URL = "https://api.github.com/repos/gary23w/f-ck_data_brokers/compare/{base}...main"
+
+
+def _esc(val: object) -> str:
+    return html.escape(str(val or ""), quote=True)
 
 
 def _local_upstream_commit() -> str:
@@ -82,11 +97,7 @@ def check_upstream_update() -> dict:
     return info
 
 
-def _esc(val: object) -> str:
-    return html.escape(str(val or ""), quote=True)
-
-
-def _render_dashboard(state: dict) -> str:
+def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
     summary = tracker.status(state)
     profile = state.get("profile") or {}
     triage_items = [
@@ -127,6 +138,15 @@ def _render_dashboard(state: dict) -> str:
                 f"<button type='button' onclick=\"copyText('draft-{_esc(item['ref'])}')\">Copy Draft</button>"
                 f"</details>"
             )
+        teach_html = ""
+        if item.get("suggested_teach_phrase") and item.get("meaning") != "unclear":
+            teach_html = (
+                f"<form method='post' action='/teach-rule' style='display:inline'>"
+                f"<input type='hidden' name='kind' value='{_esc(item['meaning'])}'>"
+                f"<input type='hidden' name='phrase' value='{_esc(item['suggested_teach_phrase'])}'>"
+                f"<button type='submit' class='btn-secondary'>Teach: \"{_esc(item['suggested_teach_phrase'])}\"</button>"
+                f"</form>"
+            )
         triage_html += f"""
         <div class='item'>
           <div class='item-head'>
@@ -136,10 +156,13 @@ def _render_dashboard(state: dict) -> str:
           <p>{_esc(item.get('summary'))}</p>
           {url_html}
           {draft_html}
-          <form method='post' action='/dismiss-triage' style='margin-top:8px'>
-            <input type='hidden' name='cache_key' value='{_esc(key)}'>
-            <button type='submit' class='btn-secondary'>Mark Reviewed</button>
-          </form>
+          <div class='actions'>
+            {teach_html}
+            <form method='post' action='/dismiss-triage' style='display:inline'>
+              <input type='hidden' name='cache_key' value='{_esc(key)}'>
+              <button type='submit' class='btn-secondary'>Mark Reviewed</button>
+            </form>
+          </div>
         </div>"""
     if not triage_html:
         triage_html = "<p class='muted'>No pending Gemini-triaged replies.</p>"
@@ -149,6 +172,12 @@ def _render_dashboard(state: dict) -> str:
         broker_name = (state.get("brokers") or {}).get(r["broker"], {}).get("name", r["broker"])
         form_url = formcheck.request_form(state, r)
         emails = ", ".join(person.lookup_emails(profile)) if profile else ""
+        fc = r.get("form_check") or {}
+        fc_html = (
+            f"<p class='muted'>Form check: {_esc(fc.get('meaning', ''))}</p>"
+            if fc.get("meaning")
+            else ""
+        )
         forms_html += f"""
         <div class='item'>
           <div class='item-head'>
@@ -156,18 +185,64 @@ def _render_dashboard(state: dict) -> str:
           </div>
           <p>Form: <a href='{_esc(form_url)}' target='_blank' rel='noopener'>{_esc(form_url)}</a></p>
           <p class='muted'>Use: {_esc(profile.get('name', ''))} | {_esc(emails)} | {_esc(profile.get('city', ''))} {_esc(profile.get('region', ''))}</p>
-          <form method='post' action='/mark-sent'>
-            <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
-            <button type='submit'>Mark Form Sent</button>
-          </form>
+          {fc_html}
+          <div class='actions'>
+            <form method='post' action='/mark-sent' style='display:inline'>
+              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+              <button type='submit'>Mark Form Sent</button>
+            </form>
+            <form method='post' action='/check-form' style='display:inline'>
+              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+              <button type='submit' class='btn-secondary'>Check Form Fields</button>
+            </form>
+            <form method='post' action='/demands-id' style='display:inline'>
+              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+              <button type='submit' class='btn-danger'>Demands ID</button>
+            </form>
+          </div>
         </div>"""
     if not forms_html:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
+    search_html = ""
+    if q.strip():
+        found = roster.find_brokers(state, q.strip())
+        matches = found.get("brokers") or []
+        if matches:
+            rows = ""
+            for b in matches[:25]:
+                b_name = b.get("name", "")
+                b_email = b.get("email") or "form only"
+                skipped = b.get("skipped", False)
+                skip_label = "Unskip" if skipped else "Skip"
+                undo_val = "yes" if skipped else "no"
+                rows += f"""
+                <div class='item'>
+                  <div class='item-head'>
+                    <strong>{_esc(b_name)}</strong>
+                    <span class='muted'>{_esc(b_email)}</span>
+                    {'<span class="badge">skipped</span>' if skipped else ''}
+                  </div>
+                  <div class='actions'>
+                    <form method='post' action='/write-letter' style='display:inline'>
+                      <input type='hidden' name='match' value='{_esc(b_name)}'>
+                      <button type='submit'>Write Draft</button>
+                    </form>
+                    <form method='post' action='/skip-broker' style='display:inline'>
+                      <input type='hidden' name='text' value='{_esc(b_name)}'>
+                      <input type='hidden' name='undo' value='{undo_val}'>
+                      <button type='submit' class='btn-secondary'>{skip_label}</button>
+                    </form>
+                  </div>
+                </div>"""
+            search_html = rows
+        else:
+            search_html = f"<p class='muted'>No brokers matched \"{_esc(q)}\".</p>"
+
     upd = check_upstream_update()
     repo_link = "<a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a>"
     if upd.get("update_available"):
-        changes_list = "".join(f"<li>{_esc(msg)}</li>" for msg in upd.get("changes") or [])
+        changes_list = "".join(f"<li>{_esc(c)}</li>" for c in upd.get("changes") or [])
         changes_html = f"<ul style='margin:6px 0 0 18px'>{changes_list}</ul>" if changes_list else ""
         upd_html = (
             f"<div class='banner-warn'>{repo_link} update available: "
@@ -178,6 +253,8 @@ def _render_dashboard(state: dict) -> str:
         upd_html = f"<span class='muted'>{repo_link} v{_esc(upd['current'])} (update check unavailable)</span>"
     else:
         upd_html = f"<span class='muted'>{repo_link} v{_esc(upd['current'])} (up to date)</span>"
+
+    msg_html = f"<div class='banner-ok'>{_esc(msg)}</div>" if msg else ""
 
     return f"""<!doctype html>
 <html lang='en'>
@@ -192,15 +269,20 @@ def _render_dashboard(state: dict) -> str:
   .card, .item {{ background:#1e293b; border:1px solid #334155; border-radius:8px; padding:14px; }}
   .item {{ margin-bottom:12px; }}
   .banner-warn {{ background:#78350f; border:1px solid #f59e0b; color:#fef3c7; padding:10px 14px; border-radius:8px; margin:10px 0 16px; }}
+  .banner-ok {{ background:#064e3b; border:1px solid #10b981; color:#d1fae5; padding:10px 14px; border-radius:8px; margin:10px 0 16px; }}
   .num {{ font-size:1.8rem; font-weight:700; color:#38bdf8; }}
   .lbl {{ font-size:0.85rem; color:#94a3b8; }}
   .item-head {{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
+  .actions {{ display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }}
+  .toolbar {{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:12px 0 18px; }}
+  input[type=text] {{ background:#1e293b; color:#e2e8f0; border:1px solid #475569; padding:8px 12px; border-radius:6px; min-width:220px; }}
   .badge {{ background:#0369a1; color:#e0f2fe; padding:2px 8px; border-radius:999px; font-size:0.8rem; }}
   .muted {{ color:#94a3b8; font-size:0.9rem; }}
   a {{ color:#38bdf8; }}
   pre {{ background:#0f172a; padding:10px; border-radius:6px; overflow-x:auto; white-space:pre-wrap; }}
   button {{ background:#0284c7; color:white; border:none; padding:7px 12px; border-radius:6px; cursor:pointer; }}
   button.btn-secondary {{ background:#475569; }}
+  button.btn-danger {{ background:#b91c1c; }}
   table {{ width:100%; border-collapse:collapse; background:#1e293b; border-radius:8px; overflow:hidden; }}
   td {{ padding:8px 12px; border-bottom:1px solid #334155; }}
 </style>
@@ -214,6 +296,17 @@ function copyText(id) {{
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
   <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot; {upd_html}</p>
+  {msg_html}
+  <div class='toolbar'>
+    <form method='get' action='/' style='display:flex; gap:8px;'>
+      <input type='text' name='q' value='{_esc(q)}' placeholder='Find broker (e.g. Whitepages)...'>
+      <button type='submit'>Find Broker</button>
+    </form>
+    <form method='post' action='/run-chase'>
+      <button type='submit' class='btn-secondary'>Run Chase (Reminders &amp; Complaints)</button>
+    </form>
+  </div>
+  {search_html}
   <div class='grid'>{stat_cards}</div>
   <h2>Gemini Triaged Replies (Action Needed)</h2>
   {triage_html}
@@ -225,11 +318,15 @@ function copyText(id) {{
 </html>"""
 
 
+def _redirect_msg(msg: str) -> RedirectResponse:
+    return RedirectResponse("/?msg=" + urllib.parse.quote(msg), status_code=303)
+
+
 @app.get("/", response_class=HTMLResponse)
-def index() -> HTMLResponse:
+def index(q: str = Query(default=""), msg: str = Query(default="")) -> HTMLResponse:
     with storage.one_at_a_time():
         state = storage.load()
-    return HTMLResponse(_render_dashboard(state))
+    return HTMLResponse(_render_dashboard(state, q=q, msg=msg))
 
 
 @app.post("/mark-sent")
@@ -238,7 +335,65 @@ def mark_sent(ref: str = Form(...)) -> RedirectResponse:
         state = storage.load()
         tracker.record_sent(state, [ref.strip()])
         storage.save(state)
-    return RedirectResponse("/", status_code=303)
+    return _redirect_msg(f"Marked {ref.strip()} as sent.")
+
+
+@app.post("/check-form")
+def check_form(ref: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        res = formcheck.form_check(state, ref.strip(), "")
+        storage.save(state)
+    return _redirect_msg(f"Checked form for {res.get('broker', ref)}: {res.get('meaning', 'done')}")
+
+
+@app.post("/demands-id")
+def demands_id(ref: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        tracker.form_demands_id(state, ref.strip())
+        storage.save(state)
+    return _redirect_msg(f"Flagged {ref.strip()} as demanding ID (moved to email/complaint flow).")
+
+
+@app.post("/run-chase")
+def run_chase() -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        out = tracker.chase(state)
+        storage.save(state)
+    return _redirect_msg(
+        f"Chase complete: {len(out.get('reminders', []))} reminders written, "
+        f"{len(out.get('complaints', []))} complaints ready."
+    )
+
+
+@app.post("/skip-broker")
+def skip_broker(text: str = Form(...), undo: str = Form(default="no")) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        roster.skip_brokers(state, text.strip(), undo.strip().lower() == "yes")
+        storage.save(state)
+    action = "Unskipped" if undo.strip().lower() == "yes" else "Skipped"
+    return _redirect_msg(f"{action} brokers matching '{text.strip()}'.")
+
+
+@app.post("/write-letter")
+def write_letter(match: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        made = tracker.prepare(state, 10, match.strip())
+        storage.save(state)
+    return _redirect_msg(f"Wrote {len(made)} draft letter(s) matching '{match.strip()}'.")
+
+
+@app.post("/teach-rule")
+def teach_rule(kind: str = Form(...), phrase: str = Form(...)) -> RedirectResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+        res = replies.teach(state, kind.strip(), phrase.strip())
+        storage.save(state)
+    return _redirect_msg(f"Taught rule '{phrase.strip()}' -> {kind.strip()} (total: {res.get('rules_you_taught')}).")
 
 
 @app.post("/dismiss-triage")

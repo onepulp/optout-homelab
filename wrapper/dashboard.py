@@ -630,6 +630,35 @@ def guide_page() -> HTMLResponse:
     return HTMLResponse(html_body)
 
 
+_ENV_PATH = Path(os.environ.get("FDB_ENV_FILE") or (ROOT_DIR / ".env"))
+
+
+def _read_env_file(path: Path) -> dict:
+    data = {}
+    if not path.exists():
+        return data
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        data[k.strip()] = v.strip()
+    return data
+
+
+def _write_env_file(path: Path, updates: dict) -> None:
+    existing = _read_env_file(path)
+    existing.update(updates)
+    lines = [f"{k}={v}" for k, v in existing.items()]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    for k, v in updates.items():
+        os.environ[k] = v
+
+
 @app.get("/setup", response_class=HTMLResponse)
 def setup_page() -> HTMLResponse:
     with storage.one_at_a_time():
@@ -640,6 +669,16 @@ def setup_page() -> HTMLResponse:
         f"<option value='{_esc(code)}' {'selected' if code == current_place else ''}>{_esc(label)}</option>"
         for code, (label, _) in laws.PLACES.items()
     )
+    env_vals = _read_env_file(_ENV_PATH)
+    cur_provider = (env_vals.get("AI_PROVIDER") or os.environ.get("AI_PROVIDER") or "gemini").strip().lower()
+    provider_opts = "".join(
+        f"<option value='{p}' {'selected' if p == cur_provider else ''}>{lbl}</option>"
+        for p, lbl in [("gemini", "Google Gemini"), ("ollama", "Ollama (Local)"), ("openai", "OpenAI / OpenRouter / Custom")]
+    )
+    smtp_set = bool(env_vals.get("FDB_SMTP_PASS") or os.environ.get("FDB_SMTP_PASS"))
+    ai_key_set = bool(env_vals.get("GEMINI_API_KEY") or env_vals.get("AI_API_KEY") or os.environ.get("GEMINI_API_KEY") or os.environ.get("AI_API_KEY"))
+    dash_pass_set = bool(env_vals.get("DASHBOARD_PASS") or os.environ.get("DASHBOARD_PASS"))
+
     return HTMLResponse(f"""<!doctype html>
 <html lang='en'>
 <head>
@@ -649,7 +688,7 @@ def setup_page() -> HTMLResponse:
 <style>
 {_THEME_CSS}
   body {{ max-width:640px; }}
-  .card {{ padding:18px; }}
+  .card {{ padding:18px; margin-bottom:18px; }}
   label {{ display:block; margin:12px 0 4px; font-weight:600; font-size:0.9rem; }}
   input, select {{ width:100%; box-sizing:border-box; background:var(--code-bg); color:var(--text); border:1px solid var(--border); padding:8px 10px; border-radius:6px; }}
   button[type=submit] {{ margin-top:16px; padding:9px 16px; font-size:1rem; }}
@@ -658,9 +697,10 @@ def setup_page() -> HTMLResponse:
 </head>
 <body>
   {_THEME_BTN}
-  <h1>Profile Setup</h1>
+  <h1>Profile &amp; Settings</h1>
   <p class='muted'><a href='/'>&larr; Overview</a> &middot; Minimal details only (never enter street address, DOB, SSN, or ID).</p>
   <form class='card' method='post' action='/setup'>
+    <h2 style='margin-top:0'>1. Your Minimal Profile</h2>
     <label>Full Legal Name *</label>
     <input type='text' name='name' value='{_esc(profile.get("name", ""))}' required>
     <label>Email Address * (for sending &amp; broker replies)</label>
@@ -675,8 +715,70 @@ def setup_page() -> HTMLResponse:
     <input type='text' name='country' value='{_esc(profile.get("country", ""))}'>
     <button type='submit'>Save Profile</button>
   </form>
+
+  <form class='card' method='post' action='/setup-env'>
+    <h2 style='margin-top:0'>2. Email Password, AI Model &amp; Alerts</h2>
+    <p class='muted'>Existing secrets are never shown—leave a password field blank to keep its current value.</p>
+    <label>Email App Password (<code>FDB_SMTP_PASS</code>) &mdash; {'Configured' if smtp_set else 'Not set'}</label>
+    <input type='password' name='smtp_pass' placeholder='Leave blank to keep current'>
+    <label>AI Provider</label>
+    <select name='ai_provider'>{provider_opts}</select>
+    <label>AI / Gemini API Key &mdash; {'Configured' if ai_key_set else 'Not set'}</label>
+    <input type='password' name='ai_api_key' placeholder='Leave blank to keep current'>
+    <label>AI Model (optional, e.g. <code>gemini-3.5-flash-lite</code> or <code>llama3.1</code>)</label>
+    <input type='text' name='ai_model' value='{_esc(env_vals.get("AI_MODEL") or env_vals.get("GEMINI_MODEL") or "")}'>
+    <label>AI Base URL (only for Ollama / OpenAI-compatible, e.g. <code>http://localhost:11434/v1</code>)</label>
+    <input type='text' name='ai_base_url' value='{_esc(env_vals.get("AI_BASE_URL") or "")}'>
+    <label>Alert Email To (optional)</label>
+    <input type='email' name='alert_email_to' value='{_esc(env_vals.get("ALERT_EMAIL_TO") or "")}'>
+    <label>Dashboard URL (used in alert emails)</label>
+    <input type='text' name='dashboard_url' value='{_esc(env_vals.get("DASHBOARD_URL") or "http://localhost:8080")}'>
+    <label>AdGuard / Pi-hole URL (optional quick link)</label>
+    <input type='text' name='adblock_url' value='{_esc(env_vals.get("ADBLOCK_URL") or "")}'>
+    <label>Dashboard Password (<code>DASHBOARD_PASS</code>, optional) &mdash; {'Configured' if dash_pass_set else 'Not set'}</label>
+    <input type='password' name='dashboard_pass' placeholder='Leave blank to keep current'>
+    <button type='submit'>Save Credentials &amp; Settings</button>
+  </form>
 </body>
 </html>""")
+
+
+@app.post("/setup-env")
+def save_setup_env(
+    smtp_pass: str = Form(default=""),
+    ai_provider: str = Form(default="gemini"),
+    ai_api_key: str = Form(default=""),
+    ai_model: str = Form(default=""),
+    ai_base_url: str = Form(default=""),
+    alert_email_to: str = Form(default=""),
+    dashboard_url: str = Form(default=""),
+    adblock_url: str = Form(default=""),
+    dashboard_pass: str = Form(default=""),
+) -> RedirectResponse:
+    updates = {
+        "AI_PROVIDER": ai_provider.strip().lower() or "gemini",
+        "ALERT_EMAIL_TO": alert_email_to.strip(),
+        "DASHBOARD_URL": dashboard_url.strip(),
+        "ADBLOCK_URL": adblock_url.strip(),
+    }
+    if smtp_pass.strip():
+        updates["FDB_SMTP_PASS"] = smtp_pass.strip()
+    if ai_api_key.strip():
+        if updates["AI_PROVIDER"] == "gemini":
+            updates["GEMINI_API_KEY"] = ai_api_key.strip()
+        else:
+            updates["AI_API_KEY"] = ai_api_key.strip()
+    if ai_model.strip():
+        if updates["AI_PROVIDER"] == "gemini":
+            updates["GEMINI_MODEL"] = ai_model.strip()
+        else:
+            updates["AI_MODEL"] = ai_model.strip()
+    if ai_base_url.strip():
+        updates["AI_BASE_URL"] = ai_base_url.strip()
+    if dashboard_pass.strip():
+        updates["DASHBOARD_PASS"] = dashboard_pass.strip()
+    _write_env_file(_ENV_PATH, updates)
+    return _redirect_msg("Credentials and settings saved to .env.")
 
 
 @app.post("/setup")

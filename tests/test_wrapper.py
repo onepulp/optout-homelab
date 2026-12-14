@@ -158,5 +158,21 @@ class NotifyEmailTests(unittest.TestCase):
         self.assertIn("https://fdb.onepulp.org", sent_messages[0].get_content())
 
 
+class EnvWriterTests(unittest.TestCase):
+    def test_write_env_file_preserves_existing_and_updates_keys(self):
+        import tempfile
+        from pathlib import Path
+        from wrapper import dashboard
+
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / ".env"
+            env_path.write_text("FDB_SMTP_PASS=oldpass\nGEMINI_API_KEY=oldkey\n", encoding="utf-8")
+            dashboard._write_env_file(env_path, {"GEMINI_API_KEY": "newkey", "AI_PROVIDER": "gemini"})
+            saved = dashboard._read_env_file(env_path)
+            self.assertEqual(saved["FDB_SMTP_PASS"], "oldpass")
+            self.assertEqual(saved["GEMINI_API_KEY"], "newkey")
+            self.assertEqual(saved["AI_PROVIDER"], "gemini")
+
+
 if __name__ == "__main__":
     unittest.main()

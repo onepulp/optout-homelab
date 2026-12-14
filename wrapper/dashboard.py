@@ -165,18 +165,19 @@ def _render_dashboard(state: dict) -> str:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
     upd = check_upstream_update()
+    repo_link = "<a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a>"
     if upd.get("update_available"):
         changes_list = "".join(f"<li>{_esc(msg)}</li>" for msg in upd.get("changes") or [])
         changes_html = f"<ul style='margin:6px 0 0 18px'>{changes_list}</ul>" if changes_list else ""
         upd_html = (
-            f"<div class='banner-warn'>Upstream update available: "
+            f"<div class='banner-warn'>{repo_link} update available: "
             f"<strong>v{_esc(upd['latest'])}</strong> (running v{_esc(upd['current'])})"
             f"{changes_html}</div>"
         )
     elif upd.get("error"):
-        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (update check unavailable)</span>"
+        upd_html = f"<span class='muted'>{repo_link} v{_esc(upd['current'])} (update check unavailable)</span>"
     else:
-        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (up to date)</span>"
+        upd_html = f"<span class='muted'>{repo_link} v{_esc(upd['current'])} (up to date)</span>"
 
     return f"""<!doctype html>
 <html lang='en'>

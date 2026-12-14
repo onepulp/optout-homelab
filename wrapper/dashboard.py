@@ -21,6 +21,7 @@ if str(UPSTREAM_SRC) not in sys.path:
 from fuck_data_brokers import (  # noqa: E402
     VERSION,
     commands,
+    errors,
     formcheck,
     person,
     records,
@@ -420,29 +421,38 @@ def logs_page() -> HTMLResponse:
 
 @app.post("/mark-sent")
 def mark_sent(ref: str = Form(...)) -> RedirectResponse:
-    with storage.one_at_a_time():
-        state = storage.load()
-        tracker.record_sent(state, [ref.strip()])
-        storage.save(state)
-    return _redirect_msg(f"Marked {ref.strip()} as sent.")
+    try:
+        with storage.one_at_a_time():
+            state = storage.load()
+            tracker.record_sent(state, [ref.strip()])
+            storage.save(state)
+        return _redirect_msg(f"Marked {ref.strip()} as sent.")
+    except errors.Oops as exc:
+        return _redirect_msg(f"Notice: {exc}")
 
 
 @app.post("/check-form")
 def check_form(ref: str = Form(...)) -> RedirectResponse:
-    with storage.one_at_a_time():
-        state = storage.load()
-        res = formcheck.form_check(state, ref.strip(), "")
-        storage.save(state)
-    return _redirect_msg(f"Checked form for {res.get('broker', ref)}: {res.get('meaning', 'done')}")
+    try:
+        with storage.one_at_a_time():
+            state = storage.load()
+            res = formcheck.form_check(state, ref.strip(), "")
+            storage.save(state)
+        return _redirect_msg(f"Checked form for {res.get('broker', ref)}: {res.get('meaning', 'done')}")
+    except errors.Oops as exc:
+        return _redirect_msg(f"Could not auto-check form ({exc}) — open the form link directly in your browser.")
 
 
 @app.post("/demands-id")
 def demands_id(ref: str = Form(...)) -> RedirectResponse:
-    with storage.one_at_a_time():
-        state = storage.load()
-        tracker.form_demands_id(state, ref.strip())
-        storage.save(state)
-    return _redirect_msg(f"Flagged {ref.strip()} as demanding ID (moved to email/complaint flow).")
+    try:
+        with storage.one_at_a_time():
+            state = storage.load()
+            tracker.form_demands_id(state, ref.strip())
+            storage.save(state)
+        return _redirect_msg(f"Flagged {ref.strip()} as demanding ID (moved to email/complaint flow).")
+    except errors.Oops as exc:
+        return _redirect_msg(f"Notice: {exc}")
 
 
 @app.post("/run-chase")

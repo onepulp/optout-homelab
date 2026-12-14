@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="optout-homelab logo" width="120" />
+</p>
+
 # optout-homelab
 
 A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed notifier**, and **PII-safe Bring-Your-Own-AI triage** companion for [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers).
@@ -54,6 +58,11 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 ---
 
 ## Quick Start: Proxmox VE (Debian 12 LXC)
+**One-line install** (run on your Proxmox host shell):
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/onepulp/optout-homelab/main/deploy/create_lxc.sh)"
+```
+Or manually inside an existing Debian 12 LXC:
 1. Create an unprivileged Debian 12 LXC (`1 vCPU`, `1 GB RAM`, `8 GB disk`).
 2. Inside the LXC:
    ```bash

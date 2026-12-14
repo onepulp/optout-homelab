@@ -23,7 +23,7 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 ## Requirements
 - **Your Own Email Account (SMTP + IMAP):** Required to send deletion requests and read broker replies automatically. Works with **Gmail, Outlook, Yahoo, iCloud, or any custom IMAP/SMTP server** using an **App Password** (`FDB_SMTP_PASS`). *(A dedicated/burner email address is recommended so broker replies stay separate from your main inbox.)*
 - **Optional AI Model (Bring Your Own):** A **Google Gemini** API key, local **Ollama**, or any **OpenAI-compatible** endpoint to triage `unclear` replies.
-- **Host:** Docker / Docker Compose, Linux, Proxmox LXC, or integrated with **Home Assistant** (`Python 3.8+`).
+- **Host:** Docker / Docker Compose, Linux, or Proxmox LXC (`Python 3.8+`) — runs alongside Home Assistant and integrates via REST sensors & webhooks.
 
 ---
 

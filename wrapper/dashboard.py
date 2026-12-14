@@ -2,6 +2,7 @@
 
 import html
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -15,14 +16,15 @@ UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
 if str(UPSTREAM_SRC) not in sys.path:
     sys.path.insert(0, str(UPSTREAM_SRC))
 
-from fuck_data_brokers import VERSION, formcheck, person, records, storage, tracker  # noqa: E402
+from fuck_data_brokers import VERSION, commands, formcheck, person, records, storage, tracker  # noqa: E402
 
 app = FastAPI(title="f-ck_data_brokers Dashboard")
 
 _UPDATE_CACHE = {"checked_at": 0.0, "info": None}
 _UPDATE_TTL_SECONDS = 6 * 3600
 _COMMIT_FILE = ROOT_DIR / ".upstream_commit"
-_GITHUB_MAIN_URL = "https://api.github.com/repos/gary23w/f-ck_data_brokers/commits/main"
+_RAW_INIT_URL = "https://raw.githubusercontent.com/gary23w/f-ck_data_brokers/main/src/fuck_data_brokers/__init__.py"
+_COMPARE_URL = "https://api.github.com/repos/gary23w/f-ck_data_brokers/compare/{base}...main"
 
 
 def _local_upstream_commit() -> str:
@@ -32,30 +34,46 @@ def _local_upstream_commit() -> str:
 
 
 def check_upstream_update() -> dict:
-    """Check GitHub main for a newer upstream commit (cached for 6 hours)."""
+    """Check GitHub for a newer upstream VERSION number and summarize changes (cached 6h)."""
     now = time.time()
     if _UPDATE_CACHE["info"] is not None and (now - _UPDATE_CACHE["checked_at"]) < _UPDATE_TTL_SECONDS:
         return _UPDATE_CACHE["info"]
 
     local_sha = _local_upstream_commit()
     info = {
-        "current": local_sha or VERSION,
-        "latest": local_sha or VERSION,
+        "current": VERSION,
+        "latest": VERSION,
         "update_available": False,
+        "changes": [],
         "error": "",
     }
     try:
         req = urllib.request.Request(
-            _GITHUB_MAIN_URL,
-            headers={
-                "User-Agent": f"fuck_data_brokers/{VERSION}",
-                "Accept": "application/vnd.github+json",
-            },
+            _RAW_INIT_URL,
+            headers={"User-Agent": f"fuck_data_brokers/{VERSION}"},
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
-            remote_sha = str(json.loads(resp.read(256 * 1024))["sha"])[:7]
-        info["latest"] = remote_sha
-        info["update_available"] = bool(local_sha and remote_sha and local_sha != remote_sha)
+            body = resp.read(64 * 1024).decode("utf-8", errors="replace")
+        match = re.search(r"^VERSION\s*=\s*['\"]([^'\"]+)['\"]", body, re.MULTILINE)
+        if match:
+            remote_ver = match.group(1)
+            info["latest"] = remote_ver
+            info["update_available"] = bool(commands.newer(VERSION, remote_ver))
+
+        if info["update_available"] and local_sha:
+            cmp_req = urllib.request.Request(
+                _COMPARE_URL.format(base=local_sha),
+                headers={
+                    "User-Agent": f"fuck_data_brokers/{VERSION}",
+                    "Accept": "application/vnd.github+json",
+                },
+            )
+            with urllib.request.urlopen(cmp_req, timeout=5) as cmp_resp:
+                cmp_data = json.loads(cmp_resp.read(512 * 1024))
+            info["changes"] = [
+                c["commit"]["message"].splitlines()[0]
+                for c in (cmp_data.get("commits") or [])[-10:]
+            ]
     except Exception as exc:
         info["error"] = str(exc)
 
@@ -148,14 +166,17 @@ def _render_dashboard(state: dict) -> str:
 
     upd = check_upstream_update()
     if upd.get("update_available"):
+        changes_list = "".join(f"<li>{_esc(msg)}</li>" for msg in upd.get("changes") or [])
+        changes_html = f"<ul style='margin:6px 0 0 18px'>{changes_list}</ul>" if changes_list else ""
         upd_html = (
             f"<div class='banner-warn'>Upstream update available: "
-            f"<strong>{_esc(upd['latest'])}</strong> (running v{_esc(VERSION)} / {_esc(upd['current'])})</div>"
+            f"<strong>v{_esc(upd['latest'])}</strong> (running v{_esc(upd['current'])})"
+            f"{changes_html}</div>"
         )
     elif upd.get("error"):
-        upd_html = f"<span class='muted'>Upstream v{_esc(VERSION)} ({_esc(upd['current'])}, update check unavailable)</span>"
+        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (update check unavailable)</span>"
     else:
-        upd_html = f"<span class='muted'>Upstream v{_esc(VERSION)} ({_esc(upd['current'])} &mdash; up to date)</span>"
+        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (up to date)</span>"
 
     return f"""<!doctype html>
 <html lang='en'>

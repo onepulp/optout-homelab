@@ -150,12 +150,12 @@ def _render_dashboard(state: dict) -> str:
     if upd.get("update_available"):
         upd_html = (
             f"<div class='banner-warn'>Upstream update available: "
-            f"<strong>{_esc(upd['latest'])}</strong> (running {_esc(upd['current'])})</div>"
+            f"<strong>{_esc(upd['latest'])}</strong> (running v{_esc(VERSION)} / {_esc(upd['current'])})</div>"
         )
     elif upd.get("error"):
-        upd_html = f"<span class='muted'>Upstream {_esc(upd['current'])} (update check unavailable)</span>"
+        upd_html = f"<span class='muted'>Upstream v{_esc(VERSION)} ({_esc(upd['current'])}, update check unavailable)</span>"
     else:
-        upd_html = f"<span class='muted'>Upstream {_esc(upd['current'])} (up to date)</span>"
+        upd_html = f"<span class='muted'>Upstream v{_esc(VERSION)} ({_esc(upd['current'])} &mdash; up to date)</span>"
 
     return f"""<!doctype html>
 <html lang='en'>

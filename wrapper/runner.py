@@ -3,6 +3,7 @@
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -133,6 +134,7 @@ def main(argv=None) -> int:
                 "smtp_pass": os.environ.get("FDB_SMTP_PASS"),
             }
         if not args.dry_run:
+            state["_last_run_at"] = time.time()
             storage.save(state)
 
     digest = format_digest(done, triaged)

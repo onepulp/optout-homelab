@@ -7,6 +7,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Query
@@ -255,6 +256,12 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
         upd_html = f"<span class='muted'>{repo_link} v{_esc(upd['current'])} (up to date)</span>"
 
     msg_html = f"<div class='banner-ok'>{_esc(msg)}</div>" if msg else ""
+    last_ts = state.get("_last_run_at")
+    last_run_str = (
+        datetime.fromtimestamp(float(last_ts), tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        if last_ts
+        else "Pending first scheduled run"
+    )
 
     return f"""<!doctype html>
 <html lang='en'>
@@ -295,15 +302,12 @@ function copyText(id) {{
 </head>
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
-  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot; {upd_html}</p>
+  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot; Last daily run: {_esc(last_run_str)} &middot; {upd_html}</p>
   {msg_html}
   <div class='toolbar'>
     <form method='get' action='/' style='display:flex; gap:8px;'>
       <input type='text' name='q' value='{_esc(q)}' placeholder='Find broker (e.g. Whitepages)...'>
       <button type='submit'>Find Broker</button>
-    </form>
-    <form method='post' action='/run-chase'>
-      <button type='submit' class='btn-secondary'>Run Chase (Reminders &amp; Complaints)</button>
     </form>
   </div>
   {search_html}

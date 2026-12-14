@@ -20,6 +20,13 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 
 ---
 
+## Requirements
+- **Your Own Email Account (SMTP + IMAP):** Required to send deletion requests and read broker replies automatically. Works with **Gmail, Outlook, Yahoo, iCloud, or any custom IMAP/SMTP server** using an **App Password** (`FDB_SMTP_PASS`). *(A dedicated/burner email address is recommended so broker replies stay separate from your main inbox.)*
+- **Optional AI Model (Bring Your Own):** A **Google Gemini** API key, local **Ollama**, or any **OpenAI-compatible** endpoint to triage `unclear` replies.
+- **Host:** Docker / Docker Compose, or a Linux / Proxmox LXC container (`Python 3.8+`).
+
+---
+
 ## Security & Privacy Notes
 - **Data Minimization:** Only shares your name, email, and optional city/region/country—never street addresses, DOB, SSN, or photo IDs.
 - **Protect Your Dashboard:** The dashboard displays your name/email and lets you manage requests. **Do not expose port `8080` publicly without authentication.** Set `DASHBOARD_PASS` in `.env` and/or place it behind **Cloudflare Access**, **Tailscale**, or an authenticated reverse proxy.

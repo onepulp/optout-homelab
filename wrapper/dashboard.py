@@ -188,13 +188,13 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
           <p class='muted'>Use: {_esc(profile.get('name', ''))} | {_esc(emails)} | {_esc(profile.get('city', ''))} {_esc(profile.get('region', ''))}</p>
           {fc_html}
           <div class='actions'>
-            <form method='post' action='/mark-sent' style='display:inline'>
-              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
-              <button type='submit'>Mark Form Sent</button>
-            </form>
             <form method='post' action='/check-form' style='display:inline'>
               <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
               <button type='submit' class='btn-secondary'>Check Form Fields</button>
+            </form>
+            <form method='post' action='/mark-sent' style='display:inline'>
+              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+              <button type='submit'>Mark Form Sent</button>
             </form>
             <form method='post' action='/demands-id' style='display:inline'>
               <input type='hidden' name='ref' value='{_esc(r['ref'])}'>

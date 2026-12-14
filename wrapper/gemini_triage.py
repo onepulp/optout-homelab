@@ -69,7 +69,7 @@ def classify_reply(
 
     from google.genai import types
 
-    target_model = model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    target_model = model or os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     prompt = (
         f"Broker: {broker_name}\n"
         f"Jurisdiction: {jurisdiction or 'unspecified'}\n\n"

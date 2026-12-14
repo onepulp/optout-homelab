@@ -223,6 +223,10 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
               <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
               <button type='submit' class='btn-danger'>Demands ID</button>
             </form>
+            <form method='post' action='/skip-form' style='display:inline'>
+              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
+              <button type='submit' class='btn-secondary'>Skip Broker</button>
+            </form>
           </div>
         </div>"""
     if not forms_html:
@@ -452,6 +456,26 @@ def demands_id(ref: str = Form(...)) -> RedirectResponse:
             tracker.form_demands_id(state, ref.strip())
             storage.save(state)
         return _redirect_msg(f"Flagged {ref.strip()} as demanding ID (moved to email/complaint flow).")
+    except errors.Oops as exc:
+        return _redirect_msg(f"Notice: {exc}")
+
+
+@app.post("/skip-form")
+def skip_form(ref: str = Form(...)) -> RedirectResponse:
+    try:
+        with storage.one_at_a_time():
+            state = storage.load()
+            req = (state.get("requests") or {}).get(ref.strip())
+            if req:
+                b_key = req.get("broker", "")
+                skipped = set(state.get("skip", []))
+                if b_key:
+                    skipped.add(b_key)
+                    state["skip"] = sorted(skipped)
+                if not req.get("sent_at"):
+                    del state["requests"][ref.strip()]
+                storage.save(state)
+        return _redirect_msg(f"Skipped {ref.strip()} and removed from web queue.")
     except errors.Oops as exc:
         return _redirect_msg(f"Notice: {exc}")
 

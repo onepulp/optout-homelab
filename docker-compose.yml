@@ -1,0 +1,27 @@
+services:
+  dashboard:
+    build: .
+    container_name: optout-homelab-dashboard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - FDB_HOME=/data
+    ports:
+      - "8080:8080"
+    volumes:
+      - optout_data:/data
+
+  runner:
+    build: .
+    container_name: optout-homelab-runner
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - FDB_HOME=/data
+    volumes:
+      - optout_data:/data
+    command: >
+      sh -c "while true; do python -m wrapper.runner; sleep 86400; done"
+
+volumes:
+  optout_data:

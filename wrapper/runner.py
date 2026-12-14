@@ -123,7 +123,7 @@ def main(argv=None) -> int:
         done = tracker.routine(state, limit=args.limit, send=send_mail, read=read_inbox)
         ai_cache = state.setdefault("_gemini_triage_cache", {})
         triaged = []
-        if os.environ.get("GEMINI_API_KEY"):
+        if os.environ.get("GEMINI_API_KEY") or os.environ.get("AI_API_KEY") or os.environ.get("AI_PROVIDER", "").strip().lower() in ("ollama", "openai", "openai_compatible"):
             triaged = triage_unclear_replies(state, ai_cache)
         profile = state.get("profile") or {}
         if profile.get("email") and os.environ.get("FDB_SMTP_PASS"):

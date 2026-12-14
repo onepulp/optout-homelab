@@ -15,30 +15,47 @@ UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
 if str(UPSTREAM_SRC) not in sys.path:
     sys.path.insert(0, str(UPSTREAM_SRC))
 
-from fuck_data_brokers import VERSION, commands, formcheck, person, records, storage, tracker  # noqa: E402
+from fuck_data_brokers import VERSION, formcheck, person, records, storage, tracker  # noqa: E402
 
 app = FastAPI(title="f-ck_data_brokers Dashboard")
 
 _UPDATE_CACHE = {"checked_at": 0.0, "info": None}
 _UPDATE_TTL_SECONDS = 6 * 3600
+_COMMIT_FILE = ROOT_DIR / ".upstream_commit"
+_GITHUB_MAIN_URL = "https://api.github.com/repos/gary23w/f-ck_data_brokers/commits/main"
+
+
+def _local_upstream_commit() -> str:
+    if _COMMIT_FILE.exists():
+        return _COMMIT_FILE.read_text(encoding="utf-8").strip()[:7]
+    return ""
 
 
 def check_upstream_update() -> dict:
-    """Check PyPI for a newer fuck-data-brokers version (cached for 6 hours)."""
+    """Check GitHub main for a newer upstream commit (cached for 6 hours)."""
     now = time.time()
     if _UPDATE_CACHE["info"] is not None and (now - _UPDATE_CACHE["checked_at"]) < _UPDATE_TTL_SECONDS:
         return _UPDATE_CACHE["info"]
 
-    info = {"current": VERSION, "latest": VERSION, "update_available": False, "error": ""}
+    local_sha = _local_upstream_commit()
+    info = {
+        "current": local_sha or VERSION,
+        "latest": local_sha or VERSION,
+        "update_available": False,
+        "error": "",
+    }
     try:
         req = urllib.request.Request(
-            commands.PYPI,
-            headers={"User-Agent": f"fuck_data_brokers/{VERSION}", "Accept": "application/json"},
+            _GITHUB_MAIN_URL,
+            headers={
+                "User-Agent": f"fuck_data_brokers/{VERSION}",
+                "Accept": "application/vnd.github+json",
+            },
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
-            latest = str(json.loads(resp.read(1024 * 1024))["info"]["version"])
-        info["latest"] = latest
-        info["update_available"] = bool(commands.newer(VERSION, latest))
+            remote_sha = str(json.loads(resp.read(256 * 1024))["sha"])[:7]
+        info["latest"] = remote_sha
+        info["update_available"] = bool(local_sha and remote_sha and local_sha != remote_sha)
     except Exception as exc:
         info["error"] = str(exc)
 
@@ -133,12 +150,12 @@ def _render_dashboard(state: dict) -> str:
     if upd.get("update_available"):
         upd_html = (
             f"<div class='banner-warn'>Upstream update available: "
-            f"<strong>v{_esc(upd['latest'])}</strong> (running v{_esc(upd['current'])})</div>"
+            f"<strong>{_esc(upd['latest'])}</strong> (running {_esc(upd['current'])})</div>"
         )
     elif upd.get("error"):
-        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (update check unavailable)</span>"
+        upd_html = f"<span class='muted'>Upstream {_esc(upd['current'])} (update check unavailable)</span>"
     else:
-        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (up to date)</span>"
+        upd_html = f"<span class='muted'>Upstream {_esc(upd['current'])} (up to date)</span>"
 
     return f"""<!doctype html>
 <html lang='en'>

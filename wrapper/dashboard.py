@@ -1,7 +1,10 @@
 """Lightweight FastAPI web dashboard for reviewing Gemini triage and web forms."""
 
 import html
+import json
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 from fastapi import FastAPI, Form
@@ -12,9 +15,36 @@ UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
 if str(UPSTREAM_SRC) not in sys.path:
     sys.path.insert(0, str(UPSTREAM_SRC))
 
-from fuck_data_brokers import formcheck, person, records, storage, tracker  # noqa: E402
+from fuck_data_brokers import VERSION, commands, formcheck, person, records, storage, tracker  # noqa: E402
 
 app = FastAPI(title="f-ck_data_brokers Dashboard")
+
+_UPDATE_CACHE = {"checked_at": 0.0, "info": None}
+_UPDATE_TTL_SECONDS = 6 * 3600
+
+
+def check_upstream_update() -> dict:
+    """Check PyPI for a newer fuck-data-brokers version (cached for 6 hours)."""
+    now = time.time()
+    if _UPDATE_CACHE["info"] is not None and (now - _UPDATE_CACHE["checked_at"]) < _UPDATE_TTL_SECONDS:
+        return _UPDATE_CACHE["info"]
+
+    info = {"current": VERSION, "latest": VERSION, "update_available": False, "error": ""}
+    try:
+        req = urllib.request.Request(
+            commands.PYPI,
+            headers={"User-Agent": f"fuck_data_brokers/{VERSION}", "Accept": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            latest = str(json.loads(resp.read(1024 * 1024))["info"]["version"])
+        info["latest"] = latest
+        info["update_available"] = bool(commands.newer(VERSION, latest))
+    except Exception as exc:
+        info["error"] = str(exc)
+
+    _UPDATE_CACHE["checked_at"] = now
+    _UPDATE_CACHE["info"] = info
+    return info
 
 
 def _esc(val: object) -> str:
@@ -99,6 +129,17 @@ def _render_dashboard(state: dict) -> str:
     if not forms_html:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
+    upd = check_upstream_update()
+    if upd.get("update_available"):
+        upd_html = (
+            f"<div class='banner-warn'>Upstream update available: "
+            f"<strong>v{_esc(upd['latest'])}</strong> (running v{_esc(upd['current'])})</div>"
+        )
+    elif upd.get("error"):
+        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (update check unavailable)</span>"
+    else:
+        upd_html = f"<span class='muted'>Upstream v{_esc(upd['current'])} (up to date)</span>"
+
     return f"""<!doctype html>
 <html lang='en'>
 <head>
@@ -111,6 +152,7 @@ def _render_dashboard(state: dict) -> str:
   .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:16px 0 24px; }}
   .card, .item {{ background:#1e293b; border:1px solid #334155; border-radius:8px; padding:14px; }}
   .item {{ margin-bottom:12px; }}
+  .banner-warn {{ background:#78350f; border:1px solid #f59e0b; color:#fef3c7; padding:10px 14px; border-radius:8px; margin:10px 0 16px; }}
   .num {{ font-size:1.8rem; font-weight:700; color:#38bdf8; }}
   .lbl {{ font-size:0.85rem; color:#94a3b8; }}
   .item-head {{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }}
@@ -132,7 +174,7 @@ function copyText(id) {{
 </head>
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
-  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')}</p>
+  <p class='muted'>Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot; {upd_html}</p>
   <div class='grid'>{stat_cards}</div>
   <h2>Gemini Triaged Replies (Action Needed)</h2>
   {triage_html}

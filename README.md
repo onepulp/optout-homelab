@@ -4,7 +4,7 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
 
 [`gary23w/f-ck_data_brokers`](https://github.com/gary23w/f-ck_data_brokers) is an open-source, zero-dependency Python tool that helps take your personal information off data broker lists. Rather than scraping the web first, it **proactively sends legal deletion and opt-out requests** across ~960+ registered data brokers (covering both public people-search sites and behind-the-scenes data brokers) while sharing only minimal identifiers.
 
-**`optout-homelab`** wraps that engine for Proxmox LXC and Docker so you can run it hands-off in your homelab.
+**`optout-homelab`** wraps that engine for **homelabs, Docker, Linux, and Proxmox** so you can run it hands-off 24/7.
 
 ## What `optout-homelab` Adds
 - **Web Dashboard (FastAPI, Dark & Light Mode):**

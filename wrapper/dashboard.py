@@ -227,41 +227,6 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
     if not forms_html:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
-    search_html = ""
-    if q.strip():
-        found = roster.find_brokers(state, q.strip())
-        matches = found.get("brokers") or []
-        if matches:
-            rows = ""
-            for b in matches[:25]:
-                b_name = b.get("name", "")
-                b_email = b.get("email") or "form only"
-                skipped = b.get("skipped", False)
-                skip_label = "Unskip" if skipped else "Skip"
-                undo_val = "yes" if skipped else "no"
-                rows += f"""
-                <div class='item'>
-                  <div class='item-head'>
-                    <strong>{_esc(b_name)}</strong>
-                    <span class='muted'>{_esc(b_email)}</span>
-                    {'<span class="badge">skipped</span>' if skipped else ''}
-                  </div>
-                  <div class='actions'>
-                    <form method='post' action='/write-letter' style='display:inline'>
-                      <input type='hidden' name='match' value='{_esc(b_name)}'>
-                      <button type='submit'>Write Draft</button>
-                    </form>
-                    <form method='post' action='/skip-broker' style='display:inline'>
-                      <input type='hidden' name='text' value='{_esc(b_name)}'>
-                      <input type='hidden' name='undo' value='{undo_val}'>
-                      <button type='submit' class='btn-secondary'>{skip_label}</button>
-                    </form>
-                  </div>
-                </div>"""
-            search_html = rows
-        else:
-            search_html = f"<p class='muted'>No brokers matched \"{_esc(q)}\".</p>"
-
     upd = check_upstream_update()
     repo_link = "<a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a>"
     if upd.get("update_available"):
@@ -330,13 +295,6 @@ function copyText(id) {{
     Last daily run: {_esc(last_run_str)} &middot; {upd_html}
   </p>
   {msg_html}
-  <div class='toolbar'>
-    <form method='get' action='/' style='display:flex; gap:8px;'>
-      <input type='text' name='q' value='{_esc(q)}' placeholder='Find broker (e.g. Whitepages)...'>
-      <button type='submit'>Find Broker</button>
-    </form>
-  </div>
-  {search_html}
   <div class='grid'>{stat_cards}</div>
   <h2>Gemini Triaged Replies (Action Needed)</h2>
   {triage_html}

@@ -291,7 +291,7 @@ function copyText(id) {{
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
   <p class='muted'>
-    <a href='/'>Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/logs'>Activity Logs</a> &middot;
+    <a href='/'>Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/logs'>Activity Logs</a> &middot; <a href='/guide'>Guide</a> &middot;
     Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot;
     Last daily run: {_esc(last_run_str)} &middot; {upd_html}
   </p>
@@ -397,7 +397,7 @@ def _render_logs(state: dict) -> str:
 </head>
 <body>
   <h1>Activity Logs</h1>
-  <p class='muted'><a href='/'>&larr; Back to Overview</a> &middot; <a href='/logs'>Refresh Logs</a></p>
+  <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/guide'>Guide</a> &middot; <a href='/logs'>Refresh Logs</a></p>
   <div class='grid'>{tally_cards}</div>
   <h2>Daily Runner History</h2>
   <table>
@@ -475,7 +475,7 @@ function copyText(id) {{
 </head>
 <body>
   <h1>My Details (Minimal Opt-Out Info)</h1>
-  <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/logs'>Activity Logs</a></p>
+  <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/logs'>Activity Logs</a> &middot; <a href='/guide'>Guide</a></p>
   <p><button type='button' onclick="copyText('det-all')">Copy All</button></p>
   <pre id='det-all'>{_esc(all_block)}</pre>
   <table>{rows or '<tr><td class="muted">No profile configured.</td></tr>'}</table>
@@ -488,6 +488,66 @@ def details_page() -> HTMLResponse:
     with storage.one_at_a_time():
         state = storage.load()
     return HTMLResponse(_render_details(state))
+
+
+@app.get("/guide", response_class=HTMLResponse)
+def guide_page() -> HTMLResponse:
+    html_body = """<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>Guide — f-ck_data_brokers</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; max-width:960px; margin:24px auto; padding:0 16px; line-height:1.5; }
+  h1,h2 { color:#f8fafc; }
+  .card { background:#1e293b; border:1px solid #334155; border-radius:8px; padding:14px 18px; margin-bottom:14px; }
+  .muted { color:#94a3b8; font-size:0.9rem; }
+  a { color:#38bdf8; }
+  code { background:#0f172a; padding:2px 6px; border-radius:4px; }
+</style>
+</head>
+<body>
+  <h1>Field Guide: Handling Data Brokers</h1>
+  <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/logs'>Activity Logs</a></p>
+
+  <div class='card'>
+    <strong>1. Why only ~20 letters &amp; ~20 forms at a time (out of 962 brokers)</strong>
+    <p>The daily runner limits each run to <strong>20 new email requests</strong> and <strong>20 new web forms</strong> so Gmail isn't flagged for bulk sending and your Manual Web Queue stays manageable. Brokers come from state registries without searching for you first—if a form is for another state's residents (e.g. Colorado) or has no record on you, click <strong>Mark Form Sent</strong> to clear it.</p>
+  </div>
+
+  <div class='card'>
+    <strong>2. Site won't load on home Wi-Fi</strong>
+    <p><a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a> or Pi-hole blocks many ad-tech and data-broker domains. Pause AdGuard for 5–15 minutes or temporarily enable <strong>Secure DNS (DoH)</strong> in your browser while working forms.</p>
+  </div>
+
+  <div class='card'>
+    <strong>3. Cloudflare challenge loop (<code>?__cf_chl_rt_tk=...</code>) or "Sorry, you've been blocked"</strong>
+    <p>Strip <code>?__cf_chl_rt_tk=...</code> and reload the clean URL. Turn off browser blockers (uBlock Origin, Brave Shields), VPN, or iCloud Private Relay for that tab and allow cookies. If a site still says <em>"Sorry, you've been blocked"</em>, click <strong>Demands ID</strong> to move it out of your Manual Web Queue.</p>
+  </div>
+
+  <div class='card'>
+    <strong>4. Form asks for a "Page / Listing URL to redact"</strong>
+    <p>Search your name directly on that broker's website. If a listing appears, copy its URL from the address bar and paste it into the form. If <strong>no listing appears</strong>, they have no public record on you—click <strong>Mark Form Sent</strong>.</p>
+  </div>
+
+  <div class='card'>
+    <strong>5. Form says "Check your email to verify"</strong>
+    <p>Check your <strong><code>DataBroker</code></strong> label in Gmail right away (many verification links expire in 1–24 hours). Only click the link if it points to that broker's own website.</p>
+  </div>
+
+  <div class='card'>
+    <strong>6. Form demands Photo ID, SSN, DOB, phone number, or street address</strong>
+    <p>Never upload an ID or enter extra sensitive details—close the tab and click <strong>Demands ID</strong> on the dashboard.</p>
+  </div>
+
+  <div class='card'>
+    <strong>7. "Check Form Fields" says <code>403 Forbidden</code></strong>
+    <p>Expected for WAF-protected broker forms; open the form link directly in your browser.</p>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(html_body)
 
 
 @app.post("/mark-sent")

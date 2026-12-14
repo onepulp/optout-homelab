@@ -299,7 +299,7 @@ function copyText(id) {{
   <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
   <p class='muted'>Tip: You might need to temporarily pause <a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a>, Pi-hole, or any browser ad blockers to access some of these forms. <a href='/details'>Open My Details (Copy/Paste)</a></p>
   {forms_html}
-  <h2>Breakdown by State</h2>
+  <h2>Breakdown by Status</h2>
   <table>{state_rows or '<tr><td class="muted">No requests yet.</td></tr>'}</table>
 </body>
 </html>"""

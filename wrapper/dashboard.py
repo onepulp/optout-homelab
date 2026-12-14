@@ -106,6 +106,11 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
         for key, item in (state.get("_gemini_triage_cache") or {}).items()
         if isinstance(item, dict) and not item.get("dismissed") and item.get("ref")
     ]
+    triage_history = [
+        item
+        for item in (state.get("_gemini_triage_cache") or {}).values()
+        if isinstance(item, dict) and item.get("ref")
+    ]
     form_reqs = [r for r in (state.get("requests") or {}).values() if records.form_waiting(r)]
 
     stat_cards = "".join(
@@ -167,6 +172,23 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
         </div>"""
     if not triage_html:
         triage_html = "<p class='muted'>No pending Gemini-triaged replies.</p>"
+
+    if triage_history:
+        hist_rows = "".join(
+            f"<li><strong>{_esc(h.get('broker'))}</strong> (<code>{_esc(h.get('ref'))}</code>) &rarr; "
+            f"<span class='badge'>{_esc(h.get('meaning'))} ({int(float(h.get('confidence', 0)) * 100)}%)</span> "
+            f"{_esc(h.get('summary'))}</li>"
+            for h in triage_history
+        )
+        triage_history_html = (
+            f"<details style='margin:8px 0 18px'><summary class='muted'>Gemini History ({len(triage_history)} triaged total)</summary>"
+            f"<ul style='margin:8px 0 0 18px'>{hist_rows}</ul></details>"
+        )
+    else:
+        triage_history_html = (
+            "<p class='muted'>Gemini History: 0 replies triaged yet "
+            "(Gemini only runs when a broker reply is marked <code>unclear</code> by the built-in classifier).</p>"
+        )
 
     forms_html = ""
     for r in form_reqs[:50]:
@@ -314,6 +336,7 @@ function copyText(id) {{
   <div class='grid'>{stat_cards}</div>
   <h2>Gemini Triaged Replies (Action Needed)</h2>
   {triage_html}
+  {triage_history_html}
   <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
   {forms_html}
   <h2>Breakdown by State</h2>

@@ -228,35 +228,6 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
     if not forms_html:
         forms_html = "<p class='muted'>No web forms waiting right now.</p>"
 
-    copy_fields = [
-        ("Name", profile.get("name", "")),
-        ("Email", ", ".join(person.lookup_emails(profile)) if profile else ""),
-        ("City", profile.get("city", "")),
-        ("State / Region", profile.get("region", "")),
-        ("Country", profile.get("country", "")),
-        (
-            "Request Text",
-            f"Please delete all personal information you hold about {profile.get('name', '')} "
-            f"({profile.get('email', '')}, {profile.get('city', '')}, {profile.get('region', '')}) "
-            f"and opt me out of any sale or sharing of my data.",
-        ),
-    ]
-    quick_copy_rows = "".join(
-        f"<div style='display:flex; gap:8px; align-items:center; justify-content:space-between; padding:4px 0; border-bottom:1px solid #334155;'>"
-        f"<span><strong style='color:#94a3b8'>{_esc(lbl)}:</strong> <span id='qc-{idx}'>{_esc(val)}</span></span>"
-        f"<button type='button' class='btn-secondary' onclick=\"copyText('qc-{idx}')\">Copy</button>"
-        f"</div>"
-        for idx, (lbl, val) in enumerate(copy_fields)
-        if val
-    )
-    quick_copy_html = (
-        f"<div class='card' style='margin-bottom:14px;'>"
-        f"<div style='font-weight:600; margin-bottom:6px;'>Quick Copy (Minimal Details)</div>"
-        f"{quick_copy_rows}</div>"
-        if quick_copy_rows
-        else ""
-    )
-
     upd = check_upstream_update()
     repo_link = "<a href='https://github.com/gary23w/f-ck_data_brokers' target='_blank' rel='noopener'>gary23w/f-ck_data_brokers</a>"
     if upd.get("update_available"):
@@ -320,7 +291,7 @@ function copyText(id) {{
 <body>
   <h1>f-ck_data_brokers Dashboard</h1>
   <p class='muted'>
-    <a href='/'>Overview</a> &middot; <a href='/logs'>Activity Logs</a> &middot;
+    <a href='/'>Overview</a> &middot; <a href='/details'>My Details</a> &middot; <a href='/logs'>Activity Logs</a> &middot;
     Profile: {_esc(summary.get('you') or 'Not configured — run setup')} &middot;
     Last daily run: {_esc(last_run_str)} &middot; {upd_html}
   </p>
@@ -330,8 +301,7 @@ function copyText(id) {{
   {triage_html}
   {triage_history_html}
   <h2>Manual Web Queue ({len(form_reqs)} forms waiting)</h2>
-  <p class='muted'>Tip: Temporarily pause <a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a> / Pi-hole (or enable Secure DNS in your browser) while working these forms—ad blockers often block data-broker domains.</p>
-  {quick_copy_html}
+  <p class='muted'>Tip: Temporarily pause <a href='http://10.0.0.223' target='_blank' rel='noopener'>AdGuard Home (10.0.0.223)</a> / Pi-hole (or enable Secure DNS in your browser) while working these forms—ad blockers often block data-broker domains. <a href='/details'>Open My Details (Copy/Paste)</a></p>
   {forms_html}
   <h2>Breakdown by State</h2>
   <table>{state_rows or '<tr><td class="muted">No requests yet.</td></tr>'}</table>
@@ -448,6 +418,76 @@ def logs_page() -> HTMLResponse:
     with storage.one_at_a_time():
         state = storage.load()
     return HTMLResponse(_render_logs(state))
+
+
+def _render_details(state: dict) -> str:
+    profile = state.get("profile") or {}
+    emails = ", ".join(person.lookup_emails(profile)) if profile else ""
+    req_text = (
+        f"Please delete all personal information you hold about {profile.get('name', '')} "
+        f"({profile.get('email', '')}, {profile.get('city', '')}, {profile.get('region', '')}) "
+        f"and opt me out of any sale or sharing of my data."
+    )
+    fields = [
+        ("Full Name", profile.get("name", "")),
+        ("Email", emails),
+        ("City", profile.get("city", "")),
+        ("State / Region", profile.get("region", "")),
+        ("Country", profile.get("country", "")),
+        ("Jurisdiction", profile.get("place", "")),
+        ("Standard Request Text", req_text),
+    ]
+    rows = ""
+    all_lines = []
+    for idx, (lbl, val) in enumerate(fields):
+        if not val:
+            continue
+        all_lines.append(f"{lbl}: {val}")
+        rows += (
+            f"<tr><td><strong>{_esc(lbl)}</strong></td>"
+            f"<td id='det-{idx}'>{_esc(val)}</td>"
+            f"<td style='width:90px'><button type='button' onclick=\"copyText('det-{idx}')\">Copy</button></td></tr>"
+        )
+    all_block = "\n".join(all_lines)
+
+    return f"""<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>My Details — f-ck_data_brokers</title>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; max-width:960px; margin:24px auto; padding:0 16px; }}
+  h1 {{ color:#f8fafc; }}
+  .muted {{ color:#94a3b8; font-size:0.9rem; }}
+  a {{ color:#38bdf8; }}
+  table {{ width:100%; border-collapse:collapse; background:#1e293b; border-radius:8px; overflow:hidden; margin:16px 0; }}
+  td {{ padding:10px 12px; border-bottom:1px solid #334155; vertical-align:top; }}
+  button {{ background:#0284c7; color:white; border:none; padding:7px 12px; border-radius:6px; cursor:pointer; }}
+  pre {{ display:none; }}
+</style>
+<script>
+function copyText(id) {{
+  const el = document.getElementById(id);
+  if (el) navigator.clipboard.writeText(el.innerText);
+}}
+</script>
+</head>
+<body>
+  <h1>My Details (Minimal Opt-Out Info)</h1>
+  <p class='muted'><a href='/'>&larr; Overview</a> &middot; <a href='/logs'>Activity Logs</a></p>
+  <p><button type='button' onclick="copyText('det-all')">Copy All</button></p>
+  <pre id='det-all'>{_esc(all_block)}</pre>
+  <table>{rows or '<tr><td class="muted">No profile configured.</td></tr>'}</table>
+</body>
+</html>"""
+
+
+@app.get("/details", response_class=HTMLResponse)
+def details_page() -> HTMLResponse:
+    with storage.one_at_a_time():
+        state = storage.load()
+    return HTMLResponse(_render_details(state))
 
 
 @app.post("/mark-sent")

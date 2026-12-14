@@ -211,10 +211,6 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
           <p class='muted'>Use: {_esc(profile.get('name', ''))} | {_esc(emails)} | {_esc(profile.get('city', ''))} {_esc(profile.get('region', ''))}</p>
           {fc_html}
           <div class='actions'>
-            <form method='post' action='/check-form' style='display:inline'>
-              <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
-              <button type='submit' class='btn-secondary'>Check Form Fields</button>
-            </form>
             <form method='post' action='/mark-sent' style='display:inline'>
               <input type='hidden' name='ref' value='{_esc(r['ref'])}'>
               <button type='submit'>Mark Form Sent</button>
@@ -548,11 +544,6 @@ def guide_page() -> HTMLResponse:
     <strong>6. Form demands Photo ID, SSN, DOB, phone number, or street address</strong>
     <p>Never upload an ID or enter extra sensitive details—close the tab and click <strong>Demands ID</strong> on the dashboard.</p>
   </div>
-
-  <div class='card'>
-    <strong>7. "Check Form Fields" says <code>403 Forbidden</code></strong>
-    <p>Expected for WAF-protected broker forms; open the form link directly in your browser.</p>
-  </div>
 </body>
 </html>"""
     return HTMLResponse(html_body)
@@ -568,18 +559,6 @@ def mark_sent(ref: str = Form(...)) -> RedirectResponse:
         return _redirect_msg(f"Marked {ref.strip()} as sent.")
     except errors.Oops as exc:
         return _redirect_msg(f"Notice: {exc}")
-
-
-@app.post("/check-form")
-def check_form(ref: str = Form(...)) -> RedirectResponse:
-    try:
-        with storage.one_at_a_time():
-            state = storage.load()
-            res = formcheck.form_check(state, ref.strip(), "")
-            storage.save(state)
-        return _redirect_msg(f"Checked form for {res.get('broker', ref)}: {res.get('meaning', 'done')}")
-    except errors.Oops as exc:
-        return _redirect_msg(f"Could not auto-check form ({exc}) — open the form link directly in your browser.")
 
 
 @app.post("/demands-id")

@@ -361,6 +361,27 @@ def index(q: str = Query(default=""), msg: str = Query(default="")) -> HTMLRespo
 
 
 def _render_logs(state: dict) -> str:
+    requests_vals = list((state.get("requests") or {}).values())
+    tally_counts = [
+        ("Total Requests", len(requests_vals)),
+        (
+            "Letters Sent",
+            sum(
+                1
+                for r in requests_vals
+                if r.get("sent_at") or r.get("state") in ("sent", "acknowledged", "answered", "done", "no_record", "refused", "bounced")
+            ),
+        ),
+        ("Deleted / No Record", sum(1 for r in requests_vals if r.get("state") in ("done", "no_record"))),
+        ("Waiting Reply", sum(1 for r in requests_vals if r.get("state") in ("sent", "acknowledged", "answered"))),
+        ("Forms Waiting", sum(1 for r in requests_vals if records.form_waiting(r))),
+        ("Gemini Triaged", len([v for v in (state.get("_gemini_triage_cache") or {}).values() if isinstance(v, dict) and v.get("ref")])),
+    ]
+    tally_cards = "".join(
+        f"<div class='card'><div class='num'>{_esc(v)}</div><div class='lbl'>{_esc(k)}</div></div>"
+        for k, v in tally_counts
+    )
+
     run_history = list(reversed(state.get("_run_history") or []))
     run_rows = ""
     for run in run_history[:50]:
@@ -403,6 +424,10 @@ def _render_logs(state: dict) -> str:
 <style>
   body {{ font-family: system-ui, -apple-system, sans-serif; background:#0f172a; color:#e2e8f0; max-width:960px; margin:24px auto; padding:0 16px; }}
   h1,h2 {{ color:#f8fafc; }}
+  .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin:16px 0 24px; }}
+  .card {{ background:#1e293b; border:1px solid #334155; border-radius:8px; padding:14px; }}
+  .num {{ font-size:1.7rem; font-weight:700; color:#38bdf8; }}
+  .lbl {{ font-size:0.85rem; color:#94a3b8; }}
   .muted {{ color:#94a3b8; font-size:0.9rem; }}
   a {{ color:#38bdf8; }}
   table {{ width:100%; border-collapse:collapse; background:#1e293b; border-radius:8px; overflow:hidden; margin-bottom:24px; }}
@@ -413,6 +438,7 @@ def _render_logs(state: dict) -> str:
 <body>
   <h1>Activity Logs</h1>
   <p class='muted'><a href='/'>&larr; Back to Overview</a> &middot; <a href='/logs'>Refresh Logs</a></p>
+  <div class='grid'>{tally_cards}</div>
   <h2>Daily Runner History</h2>
   <table>
     <tr><th>Time</th><th>Written</th><th>Sent</th><th>Reminders</th><th>Forms</th><th>Gemini</th><th>Notes</th></tr>

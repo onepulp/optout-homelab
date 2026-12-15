@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY upstream ./upstream
 COPY wrapper ./wrapper
+COPY docs ./docs
 COPY .upstream_commit .
 
 ENV FDB_HOME=/data

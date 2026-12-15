@@ -18,6 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 UPSTREAM_SRC = ROOT_DIR / "upstream" / "src"
+LOGO_PATH = ROOT_DIR / "docs" / "logo.png"
 if str(UPSTREAM_SRC) not in sys.path:
     sys.path.insert(0, str(UPSTREAM_SRC))
 
@@ -36,6 +37,15 @@ from fuck_data_brokers import (  # noqa: E402
 from . import VERSION as APP_VERSION  # noqa: E402
 
 app = FastAPI(title="optout-homelab Dashboard")
+
+
+@app.get("/logo.png")
+@app.get("/favicon.ico")
+def favicon() -> Response:
+    """Serve the project logo as the dashboard favicon."""
+    if LOGO_PATH.is_file():
+        return Response(content=LOGO_PATH.read_bytes(), media_type="image/png")
+    return Response(status_code=404)
 
 
 @app.middleware("http")
@@ -344,6 +354,7 @@ def _render_dashboard(state: dict, q: str = "", msg: str = "") -> str:
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
+<link rel='icon' type='image/png' href='/logo.png'>
 <title>optout-homelab Dashboard</title>
 <style>
 {_THEME_CSS}
@@ -484,6 +495,7 @@ def _render_logs(state: dict) -> str:
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
+<link rel='icon' type='image/png' href='/logo.png'>
 <title>Activity Logs — f-ck_data_brokers</title>
 <style>
 {_THEME_CSS}
@@ -559,6 +571,7 @@ def _render_details(state: dict) -> str:
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
+<link rel='icon' type='image/png' href='/logo.png'>
 <title>My Details — f-ck_data_brokers</title>
 <style>
 {_THEME_CSS}
@@ -591,6 +604,7 @@ def guide_page() -> HTMLResponse:
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
+<link rel='icon' type='image/png' href='/logo.png'>
 <title>Guide — f-ck_data_brokers</title>
 <style>
 {_THEME_CSS}
@@ -703,6 +717,7 @@ def setup_page() -> HTMLResponse:
 <head>
 <meta charset='utf-8'>
 <meta name='viewport' content='width=device-width,initial-scale=1'>
+<link rel='icon' type='image/png' href='/logo.png'>
 <title>Setup — optout-homelab</title>
 <style>
 {_THEME_CSS}

@@ -1,6 +1,7 @@
 services:
   dashboard:
-    build: .
+    image: ghcr.io/onepulp/optout-homelab:latest
+    # build: .
     container_name: optout-homelab-dashboard
     restart: unless-stopped
     env_file: .env
@@ -12,7 +13,8 @@ services:
       - optout_data:/data
 
   runner:
-    build: .
+    image: ghcr.io/onepulp/optout-homelab:latest
+    # build: .
     container_name: optout-homelab-runner
     restart: unless-stopped
     env_file: .env

@@ -49,9 +49,9 @@ A self-hosted **Web Dashboard**, **daily automation runner**, **action-needed no
    nano .env
    ```
    Set `FDB_SMTP_PASS` (your email App Password), `AI_PROVIDER` (`gemini`, `ollama`, or `openai`), your API key/model, `ALERT_EMAIL_TO`, and `DASHBOARD_PASS`.
-3. Start the stack:
+3. Start the stack (pulls the prebuilt multi-arch `ghcr.io/onepulp/optout-homelab:latest` image):
    ```bash
-   docker compose up -d --build
+   docker compose up -d
    ```
 4. Open `http://localhost:8080/setup` in your browser to save your profile.
 
